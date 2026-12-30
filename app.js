@@ -24,7 +24,7 @@ function textTokens(){
  const out=[],walker=document.createTreeWalker(textLayer,NodeFilter.SHOW_TEXT);
  let node,order=0;
  while((node=walker.nextNode())){
-  const value=node.nodeValue||'',re=/\\S+/gu;let match;
+  const value=node.nodeValue||'',re=/\S+/gu;let match;
   while((match=re.exec(value))){
    const range=document.createRange();range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
    const rects=Array.from(range.getClientRects()).filter(r=>r.width&&r.height);
@@ -68,7 +68,7 @@ function selectionFromBox(box){
  const fontStyle=/italic|oblique/.test(fontTest)?'Italic':'Normal';
  const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,(bottom-top)/S.scale*.72);
  const rect={left:left-pageRect.left,top:top-pageRect.top,width:right-left,height:bottom-top};
- const direction=item&&item.dir||(/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFF]/.test(text)?'rtl':'ltr');
+ const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
  const color=detectColor(rect);
  S.selection={text,rect,page:S.page,properties:{fontFamily:rawFont,fontName,weight,style:fontStyle,size,color,direction}};
  $('selectedPreview').textContent=text;
