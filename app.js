@@ -17,7 +17,7 @@ function wordRanges(){
  const out=[],walker=document.createTreeWalker(textLayer,NodeFilter.SHOW_TEXT);
  let node;
  while((node=walker.nextNode())){
-  const value=node.nodeValue||'',re=/\\S+/gu;let match;
+  const value=node.nodeValue||'',re=/\S+/gu;let match;
   while((match=re.exec(value))){
    const range=document.createRange();range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
    const r=range.getBoundingClientRect();
@@ -34,7 +34,7 @@ function drawBox(r){
 }
 textLayer.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&e.button!==0)return;
- const span=e.target&&e.target.closest?e.target.closest('#textLayer span'):null;if(!span)return;
+ if(!textLayer.contains(e.target))return;
  e.preventDefault();boxPointer=e.pointerId;boxStart={x:e.clientX,y:e.clientY};
  drawBox({left:e.clientX,top:e.clientY,width:1,height:1});
  try{textLayer.setPointerCapture(e.pointerId);}catch(_){}
