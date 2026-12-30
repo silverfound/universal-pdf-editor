@@ -10,30 +10,60 @@ function rangeRect(r){const a=Array.from(r.getClientRects()).filter(x=>x.width&&
 function detectColor(rect){try{const c=$('pdfCanvas'),ctx=c.getContext('2d'),dpr=c.width/c.clientWidth,x=Math.max(0,Math.floor(rect.left*dpr)),y=Math.max(0,Math.floor(rect.top*dpr)),w=Math.max(1,Math.min(c.width-x,Math.ceil(rect.width*dpr))),h=Math.max(1,Math.min(c.height-y,Math.ceil(rect.height*dpr))),data=ctx.getImageData(x,y,w,h).data,counts=new Map();for(let i=0;i<data.length;i+=4){const r=data[i],g=data[i+1],b=data[i+2];if(r>247&&g>247&&b>247)continue;if(Math.max(r,g,b)-Math.min(r,g,b)<8&&r>225)continue;const key=[Math.round(r/8)*8,Math.round(g/8)*8,Math.round(b/8)*8].join(',');counts.set(key,(counts.get(key)||0)+1);}let best=null,n=0;for(const [k,v] of counts)if(v>n){best=k;n=v;}if(best){const [r,g,b]=best.split(',').map(v=>Math.max(0,Math.min(255,+v)));return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');}}catch(e){}return '#111111';}
 function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();$('detectedProperties').classList.remove('hidden');}
 document.addEventListener('selectionchange',()=>{const sel=getSelection();if(!sel||!sel.toString().trim()||$('workspace').classList.contains('hidden'))return;const node=sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement);if(!node||!node.closest||!node.closest('#textLayer'))return;const rect=rangeRect(sel.getRangeAt(0));if(!rect)return;const span=node.closest('span'),idx=S.textDivs.indexOf(span),item=idx>=0?S.textItems[idx]:null,style=item&&S.textStyles?S.textStyles[item.fontName]||{}:{},rawFont=(style.fontFamily||item&&item.fontName||'').replace(/["']/g,''),fontName=item&&item.fontName||'',fontTest=(rawFont+' '+fontName).toLowerCase(),weight=/bold|black|heavy|demi|semibold/.test(fontTest)?'Bold':'Regular',fontStyle=/italic|oblique/.test(fontTest)?'Italic':'Normal',size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,rect.height/S.scale*.72),color=detectColor(rect),direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(sel.toString())?'rtl':'ltr');S.selection={text:sel.toString(),rect,page:S.page,properties:{fontFamily:rawFont,fontName,weight,style:fontStyle,size,color,direction}};$('selectedPreview').textContent=S.selection.text;$('replacementText').value=S.selection.text;$('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;$('applyEdit').disabled=false;showProperties(S.selection.properties);hint('Text selected. Detected properties are shown in the editor panel.');});
-// Android touch fallback for Arabic/RTL text: select the complete PDF text item when native long-press cannot form a range.
-$('textLayer').addEventListener('touchend',e=>{
- const span=e.target&&e.target.closest?e.target.closest('#textLayer span'):null;
- if(!span)return;
- const idx=S.textDivs.indexOf(span),item=idx>=0?S.textItems[idx]:null;
- if(!item||!/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFF]/.test(item.str||''))return;
- const b=span.getBoundingClientRect(),stage=$('pageStage').getBoundingClientRect();
- const rect={left:b.left-stage.left,top:b.top-stage.top,width:b.width,height:b.height};
- if(!rect.width||!rect.height)return;
- const style=S.textStyles?S.textStyles[item.fontName]||{}:{};
- const rawFont=(style.fontFamily||item.fontName||'').replace(/["']/g,'');
- const fontName=item.fontName||'',test=(rawFont+' '+fontName).toLowerCase();
- const size=item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,rect.height/S.scale*.72);
- const color=detectColor(rect),direction=item.dir||'rtl';
- const properties={fontFamily:rawFont,fontName,weight:/bold|black|heavy|demi|semibold/.test(test)?'Bold':'Regular',style:/italic|oblique/.test(test)?'Italic':'Normal',size,color,direction};
- S.selection={text:item.str,rect,page:S.page,properties};
- $('selectedPreview').textContent=S.selection.text;
- $('replacementText').value=S.selection.text;
- $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));
- $('textColor').value=color;
- $('applyEdit').disabled=false;
- showProperties(properties);
- hint('Arabic/RTL text item selected. You can now replace it.');
-},{passive:true});
+// Box selection: drag a small rectangle around one word. This avoids unreliable mobile long-press selection.
+const textLayer=$('textLayer');
+let boxStart=null,boxNode=null,boxPointer=null;
+function wordRanges(){
+ const out=[],walker=document.createTreeWalker(textLayer,NodeFilter.SHOW_TEXT);
+ let node;
+ while((node=walker.nextNode())){
+  const value=node.nodeValue||'',re=/\\S+/gu;let match;
+  while((match=re.exec(value))){
+   const range=document.createRange();range.setStart(node,match.index);range.setEnd(node,match.index+match[0].length);
+   const r=range.getBoundingClientRect();
+   if(r.width&&r.height)out.push({range,rect:r,text:match[0]});
+  }
+ }
+ return out;
+}
+function drawBox(r){
+ if(!boxNode){boxNode=document.createElement('div');boxNode.className='box-select-rect';textLayer.appendChild(boxNode);}
+ const stage=textLayer.getBoundingClientRect();
+ boxNode.style.left=(r.left-stage.left)+'px';boxNode.style.top=(r.top-stage.top)+'px';
+ boxNode.style.width=r.width+'px';boxNode.style.height=r.height+'px';
+}
+textLayer.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse'&&e.button!==0)return;
+ const span=e.target&&e.target.closest?e.target.closest('#textLayer span'):null;if(!span)return;
+ e.preventDefault();boxPointer=e.pointerId;boxStart={x:e.clientX,y:e.clientY};
+ drawBox({left:e.clientX,top:e.clientY,width:1,height:1});
+ try{textLayer.setPointerCapture(e.pointerId);}catch(_){}
+});
+textLayer.addEventListener('pointermove',e=>{
+ if(boxPointer!==e.pointerId||!boxStart)return;
+ const left=Math.min(boxStart.x,e.clientX),top=Math.min(boxStart.y,e.clientY);
+ drawBox({left,top,width:Math.max(1,Math.abs(e.clientX-boxStart.x)),height:Math.max(1,Math.abs(e.clientY-boxStart.y))});
+});
+textLayer.addEventListener('pointerup',e=>{
+ if(boxPointer!==e.pointerId||!boxStart)return;
+ const start=boxStart,dx=e.clientX-start.x,dy=e.clientY-start.y;
+ const box={left:Math.min(start.x,e.clientX),right:Math.max(start.x,e.clientX),top:Math.min(start.y,e.clientY),bottom:Math.max(start.y,e.clientY)};
+ if(Math.abs(dx)<8&&Math.abs(dy)<8){box.left-=10;box.right+=10;box.top-=10;box.bottom+=10;}
+ let best=null,bestArea=0,bestDistance=Infinity;
+ for(const token of wordRanges()){
+  const r=token.rect,l=Math.max(box.left,r.left),t=Math.max(box.top,r.top),rr=Math.min(box.right,r.right),bb=Math.min(box.bottom,r.bottom);
+  const area=Math.max(0,rr-l)*Math.max(0,bb-t);
+  const cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,bx=(box.left+box.right)/2,by=(box.top+box.bottom)/2;
+  const distance=Math.hypot(cx-bx,cy-by);
+  if(area>bestArea||(area===bestArea&&area===0&&distance<bestDistance)){best=token;bestArea=area;bestDistance=distance;}
+ }
+ if(boxNode){boxNode.remove();boxNode=null;}
+ boxStart=null;boxPointer=null;
+ if(!best||(!bestArea&&bestDistance>36)){hint('Draw a box directly around one word, then try again.');return;}
+ const sel=getSelection();sel.removeAllRanges();sel.addRange(best.range);
+ hint('Word selected. Enter replacement text below.');
+},false);
+textLayer.addEventListener('pointercancel',()=>{boxStart=null;boxPointer=null;if(boxNode){boxNode.remove();boxNode=null;}});
 $('applyEdit').onclick=()=>{if(!S.selection)return;const text=$('replacementText').value;if(!text.trim())return;const p=S.selection.properties;S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,color:$('textColor').value,fontName:S.fontName,fontFamily:p.fontFamily,weight:p.weight,style:p.style,direction:p.direction});const r=S.selection.rect,m=document.createElement('div');m.className='edit-mask';m.style.cssText='left:'+Math.max(0,r.left-1)+'px;top:'+Math.max(0,r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px';$('editOverlay').appendChild(m);getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement queued. You can select another area or save.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement queued. Export to create a new PDF copy.');};
 $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const face=new FontFace('UserPDFFont',await f.arrayBuffer());await face.load();document.fonts.add(face);S.fontName='UserPDFFont';$('fontStatus').textContent='Loaded: '+f.name;}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
