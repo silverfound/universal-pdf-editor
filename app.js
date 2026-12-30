@@ -83,7 +83,7 @@ function selectionFromBox(box){
  $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;
  $('applyEdit').disabled=false;showProperties(S.selection.properties);
  if(boxNode)boxNode.classList.add('selected');
- setBoxMode(false);hint('Text selected. Replacement panel neeche khol diya gaya hai.');$('editPanel').classList.remove('hidden');setTimeout(()=>$('editPanel').scrollIntoView({behavior:'smooth',block:'start'}),80);
+ setBoxMode(false);hint('Text selected. Replacement panel neeche khol diya gaya hai.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';setTimeout(()=>$('editPanel').scrollIntoView({behavior:'smooth',block:'start'}),80);
 }
 const activePointers=new Map();let panState=null;
  boxLayer.addEventListener('pointerdown',e=>{
