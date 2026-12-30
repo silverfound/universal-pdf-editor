@@ -2,3 +2,16 @@
 .properties{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fafbfd}.properties>strong{display:block;margin-bottom:9px;font-size:13px}.properties>strong small{font-weight:400;color:var(--muted)}.property-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:6px 10px;font-size:12px}.property-grid span{color:var(--muted)}.property-grid b{font-weight:650;overflow-wrap:anywhere}.properties p{margin:9px 0 0}
 \n.box-select-btn.active{background:#2458d3;color:#fff;box-shadow:0 0 0 2px #9bb6ff}.box-select-layer{position:absolute;inset:0;z-index:30;pointer-events:none;touch-action:pan-y}.box-select-layer.active{pointer-events:auto;cursor:crosshair;touch-action:none}.box-selection-rect{position:absolute;border:2px solid #174fc9;background:#3977ee35;border-radius:2px;pointer-events:none;box-sizing:border-box;z-index:31}
 .box-selection-rect.selected{border:2px solid #16834a;background:#16a05a30;pointer-events:none}
+
+/* Keep wide/zoomed pages anchored at the left edge so both sides remain reachable. */
+.page-scroll{overflow-x:auto!important;overflow-y:auto!important;touch-action:pan-x pan-y!important;overscroll-behavior-x:contain}
+.page-wrap{width:max-content;min-width:100%;justify-content:flex-start}
+.page-stage{flex:0 0 auto;touch-action:pan-x pan-y!important}
+.box-select-layer{touch-action:pan-x pan-y!important}
+.box-select-layer.active{touch-action:pan-x pan-y!important;cursor:crosshair}
+.box-controls{padding:10px 12px;background:#f7f9fd;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.box-controls-title{font-weight:700;font-size:13px}
+.box-controls-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.box-controls-grid button{min-height:42px;border:1px solid #cbd5e2;border-radius:9px;background:white;color:#152238;font-weight:700;font-size:14px;touch-action:manipulation}
+.box-controls-grid .box-confirm{grid-column:1/-1;background:#2458d3;color:#fff;border-color:#2458d3}
+.box-controls small{font-size:11px;color:#68758a}
