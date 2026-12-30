@@ -9,18 +9,23 @@ async function render(){const p=await S.pdfJsDoc.getPage(S.page),v=p.getViewport
 function rangeRect(r){const a=Array.from(r.getClientRects()).filter(x=>x.width&&x.height);if(!a.length)return null;const b=$('pageStage').getBoundingClientRect(),l=Math.min(...a.map(x=>x.left)),t=Math.min(...a.map(x=>x.top)),rr=Math.max(...a.map(x=>x.right)),bb=Math.max(...a.map(x=>x.bottom));return{left:l-b.left,top:t-b.top,width:rr-l,height:bb-t};}
 function detectColor(rect){try{const c=$('pdfCanvas'),ctx=c.getContext('2d'),dpr=c.width/c.clientWidth,x=Math.max(0,Math.floor(rect.left*dpr)),y=Math.max(0,Math.floor(rect.top*dpr)),w=Math.max(1,Math.min(c.width-x,Math.ceil(rect.width*dpr))),h=Math.max(1,Math.min(c.height-y,Math.ceil(rect.height*dpr))),data=ctx.getImageData(x,y,w,h).data,counts=new Map();for(let i=0;i<data.length;i+=4){const r=data[i],g=data[i+1],b=data[i+2];if(r>247&&g>247&&b>247)continue;if(Math.max(r,g,b)-Math.min(r,g,b)<8&&r>225)continue;const key=[Math.round(r/8)*8,Math.round(g/8)*8,Math.round(b/8)*8].join(',');counts.set(key,(counts.get(key)||0)+1);}let best=null,n=0;for(const [k,v] of counts)if(v>n){best=k;n=v;}if(best){const [r,g,b]=best.split(',').map(v=>Math.max(0,Math.min(255,+v)));return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');}}catch(e){}return '#111111';}
 function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();$('detectedProperties').classList.remove('hidden');}
-document.addEventListener('selectionchange',()=>{const sel=getSelection();if(!sel||!sel.toString().trim()||$('workspace').classList.contains('hidden'))return;const node=sel.anchorNode&&(sel.anchorNode.nodeType===1?sel.anchorNode:sel.anchorNode.parentElement);if(!node||!node.closest||!node.closest('#textLayer'))return;const rect=rangeRect(sel.getRangeAt(0));if(!rect)return;const span=node.closest('span'),idx=S.textDivs.indexOf(span),item=idx>=0?S.textItems[idx]:null,style=item&&S.textStyles?S.textStyles[item.fontName]||{}:{},rawFont=(style.fontFamily||item&&item.fontName||'').replace(/["']/g,''),fontName=item&&item.fontName||'',fontTest=(rawFont+' '+fontName).toLowerCase(),weight=/bold|black|heavy|demi|semibold/.test(fontTest)?'Bold':'Regular',fontStyle=/italic|oblique/.test(fontTest)?'Italic':'Normal',size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,rect.height/S.scale*.72),color=detectColor(rect),direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(sel.toString())?'rtl':'ltr');S.selection={text:sel.toString(),rect,page:S.page,properties:{fontFamily:rawFont,fontName,weight,style:fontStyle,size,color,direction}};$('selectedPreview').textContent=S.selection.text;$('replacementText').value=S.selection.text;$('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;$('applyEdit').disabled=false;showProperties(S.selection.properties);hint('Text selected. Detected properties are shown in the editor panel.');});
 // Explicit box tool: users activate it, then draw a rectangle anywhere on the PDF page.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxStart=null,boxNode=null,boxPointer=null;
+$('pageScroll').style.touchAction='pan-y';
+$('pageStage').style.touchAction='pan-y';
+boxLayer.style.pointerEvents='none';
 function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}}
 function setBoxMode(on){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
+ boxLayer.style.pointerEvents=boxMode?'auto':'none';
+ $('pageScroll').style.touchAction=boxMode?'none':'pan-y';
+ $('pageStage').style.touchAction=boxMode?'none':'pan-y';
  boxBtn.setAttribute('aria-pressed',String(boxMode));
  if(boxMode){clearBoxVisual();hint('Box Select ON: ek hi line ke gird box banayein.');}
  else{boxStart=null;boxPointer=null;hint('Box Select OFF: ab PDF normal scroll hoga.');}
 }
-boxBtn.addEventListener('click',()=>setBoxMode(!boxMode));
+boxBtn.addEventListener('click',e=>{e.preventDefault();setBoxMode(!boxMode);});
 function textTokens(){
  const out=[],walker=document.createTreeWalker(textLayer,NodeFilter.SHOW_TEXT);
  let node,order=0;
