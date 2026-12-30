@@ -12,15 +12,15 @@ function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not avai
 // Explicit box tool: users activate it, then draw a rectangle anywhere on the PDF page.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxStart=null,boxNode=null,boxPointer=null;
-$('pageScroll').style.touchAction='pan-y';
-$('pageStage').style.touchAction='pan-y';
+$('pageScroll').style.touchAction='pan-x pan-y';
+$('pageStage').style.touchAction='pan-x pan-y';
 boxLayer.style.pointerEvents='none';
 function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}}
 function setBoxMode(on){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
  boxLayer.style.pointerEvents=boxMode?'auto':'none';
- $('pageScroll').style.touchAction='pan-y';
- $('pageStage').style.touchAction='pan-y';
+ $('pageScroll').style.touchAction='pan-x pan-y';
+ $('pageStage').style.touchAction='pan-x pan-y';
  boxBtn.setAttribute('aria-pressed',String(boxMode));
  if(boxMode){clearBoxVisual();hint('Box Select ON: ek hi line ke gird box banayein.');}
  else{boxStart=null;boxPointer=null;hint('Box Select OFF: ab PDF normal scroll hoga.');}
@@ -89,13 +89,13 @@ const activePointers=new Map();let panState=null;
  boxLayer.addEventListener('pointerdown',e=>{
   if(!boxMode||e.pointerType==='mouse'&&e.button!==0)return;
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(activePointers.size===2){boxStart=null;boxPointer=null;clearBoxVisual();const p=[...activePointers.values()];panState={y:(p[0].y+p[1].y)/2,top:$('pageScroll').scrollTop};e.preventDefault();return;}
+  if(activePointers.size===2){boxStart=null;boxPointer=null;clearBoxVisual();const p=[...activePointers.values()];panState={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,left:$('pageScroll').scrollLeft,top:$('pageScroll').scrollTop};e.preventDefault();return;}
   if(activePointers.size>2){e.preventDefault();return;}
   boxPointer=e.pointerId;boxStart={x:e.clientX,y:e.clientY};try{boxLayer.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();showBox({left:e.clientX,top:e.clientY,width:1,height:1});
  });
  boxLayer.addEventListener('pointermove',e=>{
   if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(activePointers.size>=2&&panState){const p=[...activePointers.values()],y=(p[0].y+p[1].y)/2;$('pageScroll').scrollTop=panState.top+(panState.y-y);return;}
+  if(activePointers.size>=2&&panState){const p=[...activePointers.values()],x=(p[0].x+p[1].x)/2,y=(p[0].y+p[1].y)/2;$('pageScroll').scrollLeft=panState.left+(panState.x-x);$('pageScroll').scrollTop=panState.top+(panState.y-y);return;}
   if(boxPointer!==e.pointerId||!boxStart)return;
   const left=Math.min(boxStart.x,e.clientX),top=Math.min(boxStart.y,e.clientY);showBox({left,top,width:Math.abs(e.clientX-boxStart.x),height:Math.abs(e.clientY-boxStart.y)});
  });
