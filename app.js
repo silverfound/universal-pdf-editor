@@ -13,11 +13,12 @@ document.addEventListener('selectionchange',()=>{const sel=getSelection();if(!se
 // Explicit box tool: users activate it, then draw a rectangle anywhere on the PDF page.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxStart=null,boxNode=null,boxPointer=null;
+function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}}
 function setBoxMode(on){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
  boxBtn.setAttribute('aria-pressed',String(boxMode));
- if(!boxMode&&boxNode){boxNode.remove();boxNode=null;}
- hint(boxMode?'Box Select is ON: drag around the exact text you want to replace.':'Tap Box Select to draw a box around text.');
+ if(boxMode){clearBoxVisual();hint('Box Select ON: ek hi line ke gird box banayein.');}
+ else{boxStart=null;boxPointer=null;hint('Box Select OFF: ab PDF normal scroll hoga.');}
 }
 boxBtn.addEventListener('click',()=>setBoxMode(!boxMode));
 function textTokens(){
@@ -42,25 +43,27 @@ function showBox(r){
  boxNode.style.width=Math.max(1,r.width)+'px';boxNode.style.height=Math.max(1,r.height)+'px';
 }
 function selectionFromBox(box){
- const picked=[];
+ const candidates=[];
  for(const token of textTokens()){
   const r=token.rect,l=Math.max(box.left,r.left),t=Math.max(box.top,r.top),rr=Math.min(box.right,r.right),bb=Math.min(box.bottom,r.bottom);
-  if(rr>l&&bb>t)picked.push(token);
+  if(rr>l&&bb>t)candidates.push({...token,overlap:(rr-l)*(bb-t)});
  }
- if(!picked.length){hint('No PDF text found inside that box. Draw around the text itself.');return;}
- const pageRect=$('pageStage').getBoundingClientRect();
- const left=Math.min(...picked.map(x=>x.rect.left)),top=Math.min(...picked.map(x=>x.rect.top));
- const right=Math.max(...picked.map(x=>x.rect.right)),bottom=Math.max(...picked.map(x=>x.rect.bottom));
- const lineGroups=[];
- for(const token of picked){
+ if(!candidates.length){clearBoxVisual();hint('Is box ke andar PDF text nahi mila. Text ke gird box banayein.');return;}
+ const lines=[];
+ for(const token of candidates){
   const cy=(token.rect.top+token.rect.bottom)/2;
-  let line=lineGroups.find(x=>Math.abs(x.cy-cy)<Math.max(5,(token.rect.bottom-token.rect.top)*.55));
-  if(!line){line={cy,tokens:[]};lineGroups.push(line);}
-  line.tokens.push(token);
+  let line=lines.find(x=>Math.abs(x.cy-cy)<Math.max(5,(token.rect.bottom-token.rect.top)*.55));
+  if(!line){line={cy,tokens:[],score:0};lines.push(line);}
+  line.tokens.push(token);line.score+=token.overlap;
  }
- lineGroups.sort((a,b)=>a.cy-b.cy);
- const text=lineGroups.map(line=>line.tokens.sort((a,b)=>a.order-b.order).map(x=>x.text).join(' ')).join('\n');
- const first=picked[0],span=first.node.parentElement&&first.node.parentElement.closest('span'),idx=span?S.textDivs.indexOf(span):-1,item=idx>=0?S.textItems[idx]:null;
+ // If the rectangle touches two lines, select only the line with the greatest overlap.
+ const chosen=lines.sort((a,b)=>b.score-a.score)[0];
+ const selected=chosen.tokens.sort((a,b)=>a.order-b.order);
+ const text=selected.map(x=>x.text).join(' ');
+ const pageRect=$('pageStage').getBoundingClientRect();
+ const left=Math.min(...selected.map(x=>x.rect.left)),top=Math.min(...selected.map(x=>x.rect.top));
+ const right=Math.max(...selected.map(x=>x.rect.right)),bottom=Math.max(...selected.map(x=>x.rect.bottom));
+ const first=selected[0],span=first.node.parentElement&&first.node.parentElement.closest('span'),idx=span?S.textDivs.indexOf(span):-1,item=idx>=0?S.textItems[idx]:null;
  const style=item&&S.textStyles?S.textStyles[item.fontName]||{}:{};
  const rawFont=(style.fontFamily||item&&item.fontName||'').replace(/["']/g,'');
  const fontName=item&&item.fontName||'',fontTest=(rawFont+' '+fontName).toLowerCase();
@@ -68,17 +71,14 @@ function selectionFromBox(box){
  const fontStyle=/italic|oblique/.test(fontTest)?'Italic':'Normal';
  const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,(bottom-top)/S.scale*.72);
  const rect={left:left-pageRect.left,top:top-pageRect.top,width:right-left,height:bottom-top};
- const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
+ const direction=item&&item.dir||(/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFF]/.test(text)?'rtl':'ltr');
  const color=detectColor(rect);
  S.selection={text,rect,page:S.page,properties:{fontFamily:rawFont,fontName,weight,style:fontStyle,size,color,direction}};
- $('selectedPreview').textContent=text;
- $('replacementText').value=text;
- $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));
- $('textColor').value=color;
- $('applyEdit').disabled=false;
- showProperties(S.selection.properties);
- setBoxMode(false);
- hint('Box text selected. Check the preview, then enter replacement text.');
+ $('selectedPreview').textContent=text;$('replacementText').value=text;
+ $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;
+ $('applyEdit').disabled=false;showProperties(S.selection.properties);
+ if(boxNode)boxNode.classList.add('selected');
+ setBoxMode(false);hint('One line selected. Check the preview, then enter replacement text.');
 }
 boxLayer.addEventListener('pointerdown',e=>{
  if(!boxMode||e.pointerType==='mouse'&&e.button!==0)return;
@@ -94,11 +94,11 @@ boxLayer.addEventListener('pointermove',e=>{
 boxLayer.addEventListener('pointerup',e=>{
  if(boxPointer!==e.pointerId||!boxStart)return;
  const box={left:Math.min(boxStart.x,e.clientX),right:Math.max(boxStart.x,e.clientX),top:Math.min(boxStart.y,e.clientY),bottom:Math.max(boxStart.y,e.clientY)};
- boxStart=null;boxPointer=null;if(boxNode){boxNode.remove();boxNode=null;}
- if(box.right-box.left<4||box.bottom-box.top<4){hint('Draw a larger rectangle around the text.');return;}
+ boxStart=null;boxPointer=null;
+ if(box.right-box.left<4||box.bottom-box.top<4){clearBoxVisual();hint('Text ke gird thora bara box banayein.');return;}
  selectionFromBox(box);
 });
-boxLayer.addEventListener('pointercancel',()=>{boxStart=null;boxPointer=null;if(boxNode){boxNode.remove();boxNode=null;}});
+boxLayer.addEventListener('pointercancel',()=>{boxStart=null;boxPointer=null;clearBoxVisual();});
 $('applyEdit').onclick=()=>{if(!S.selection)return;const text=$('replacementText').value;if(!text.trim())return;const p=S.selection.properties;S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,color:$('textColor').value,fontName:S.fontName,fontFamily:p.fontFamily,weight:p.weight,style:p.style,direction:p.direction});const r=S.selection.rect,m=document.createElement('div');m.className='edit-mask';m.style.cssText='left:'+Math.max(0,r.left-1)+'px;top:'+Math.max(0,r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px';$('editOverlay').appendChild(m);getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement queued. You can select another area or save.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement queued. Export to create a new PDF copy.');};
 $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const face=new FontFace('UserPDFFont',await f.arrayBuffer());await face.load();document.fonts.add(face);S.fontName='UserPDFFont';$('fontStatus').textContent='Loaded: '+f.name;}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
