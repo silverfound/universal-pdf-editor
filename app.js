@@ -9,23 +9,54 @@ async function render(){const p=await S.pdfJsDoc.getPage(S.page);if(S.fitToWidth
 function rangeRect(r){const a=Array.from(r.getClientRects()).filter(x=>x.width&&x.height);if(!a.length)return null;const b=$('pageStage').getBoundingClientRect(),l=Math.min(...a.map(x=>x.left)),t=Math.min(...a.map(x=>x.top)),rr=Math.max(...a.map(x=>x.right)),bb=Math.max(...a.map(x=>x.bottom));return{left:l-b.left,top:t-b.top,width:rr-l,height:bb-t};}
 function detectColor(rect){try{const c=$('pdfCanvas'),ctx=c.getContext('2d'),dpr=c.width/c.clientWidth,x=Math.max(0,Math.floor(rect.left*dpr)),y=Math.max(0,Math.floor(rect.top*dpr)),w=Math.max(1,Math.min(c.width-x,Math.ceil(rect.width*dpr))),h=Math.max(1,Math.min(c.height-y,Math.ceil(rect.height*dpr))),data=ctx.getImageData(x,y,w,h).data,counts=new Map();for(let i=0;i<data.length;i+=4){const r=data[i],g=data[i+1],b=data[i+2];if(r>247&&g>247&&b>247)continue;if(Math.max(r,g,b)-Math.min(r,g,b)<8&&r>225)continue;const key=[Math.round(r/8)*8,Math.round(g/8)*8,Math.round(b/8)*8].join(',');counts.set(key,(counts.get(key)||0)+1);}let best=null,n=0;for(const [k,v] of counts)if(v>n){best=k;n=v;}if(best){const [r,g,b]=best.split(',').map(v=>Math.max(0,Math.min(255,+v)));return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');}}catch(e){}return '#111111';}
 function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();$('detectedProperties').classList.remove('hidden');}
-// Explicit box tool: users activate it, then draw a rectangle anywhere on the PDF page.
+// Tap once to place a selection box; adjust it with the on-screen arrow/size controls.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
-let boxMode=false,boxStart=null,boxNode=null,boxPointer=null;
+let boxMode=false,boxNode=null,boxRect=null;
 $('pageScroll').style.touchAction='pan-x pan-y';
 $('pageStage').style.touchAction='pan-x pan-y';
 boxLayer.style.pointerEvents='none';
-function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}}
+const boxControls=$('boxControls');
+function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}boxRect=null;}
+function drawBox(){
+ if(!boxRect)return;
+ if(!boxNode){boxNode=document.createElement('div');boxNode.className='box-selection-rect';boxLayer.appendChild(boxNode);}
+ boxNode.style.left=boxRect.left+'px';boxNode.style.top=boxRect.top+'px';
+ boxNode.style.width=boxRect.width+'px';boxNode.style.height=boxRect.height+'px';
+}
 function setBoxMode(on){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
- boxLayer.style.pointerEvents=boxMode?'auto':'none';
- $('pageScroll').style.touchAction='pan-x pan-y';
- $('pageStage').style.touchAction='pan-x pan-y';
+ boxLayer.style.pointerEvents=boxMode?'auto':'none';boxControls.classList.toggle('hidden',!boxMode);
+ $('pageScroll').style.touchAction='pan-x pan-y';$('pageStage').style.touchAction='pan-x pan-y';
  boxBtn.setAttribute('aria-pressed',String(boxMode));
- if(boxMode){clearBoxVisual();hint('Box Select ON: ek hi line ke gird box banayein.');}
- else{boxStart=null;boxPointer=null;hint('Box Select OFF: ab PDF normal scroll hoga.');}
+ if(boxMode){clearBoxVisual();hint('PDF par text ke paas ek dafa tap karein. Phir arrows se box adjust karein.');}
+ else{hint('Box Select OFF: PDF normal move aur zoom ho sakta hai.');}
 }
 boxBtn.addEventListener('click',e=>{e.preventDefault();setBoxMode(!boxMode);});
+boxLayer.addEventListener('click',e=>{
+ if(!boxMode)return;
+ const r=boxLayer.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+ const w=Math.max(70,Math.min(150,r.width*.34)),h=32;
+ boxRect={left:Math.max(0,Math.min(r.width-w,x-w/2)),top:Math.max(0,Math.min(r.height-h,y-h/2)),width:w,height:h};
+ drawBox();hint('Box set ho gaya. Arrow aur size controls se text ke upar align karein, phir Select Text dabayein.');
+});
+function adjustBox(dx,dy,dw,dh){
+ if(!boxRect){hint('Pehle PDF par text ke paas tap karke box rakhein.');return;}
+ const r=boxLayer.getBoundingClientRect(),min=12;
+ boxRect.width=Math.max(min,Math.min(r.width-boxRect.left,boxRect.width+(dw||0)));
+ boxRect.height=Math.max(min,Math.min(r.height-boxRect.top,boxRect.height+(dh||0)));
+ boxRect.left=Math.max(0,Math.min(r.width-boxRect.width,boxRect.left+(dx||0)));
+ boxRect.top=Math.max(0,Math.min(r.height-boxRect.height,boxRect.top+(dy||0)));
+ drawBox();
+}
+boxControls.addEventListener('click',e=>{
+ const b=e.target.closest('button[data-box-action]');if(!b)return;
+ const a=b.dataset.boxAction,step=e.shiftKey?20:6;
+ if(a==='left')adjustBox(-step,0,0,0);if(a==='right')adjustBox(step,0,0,0);
+ if(a==='up')adjustBox(0,-step,0,0);if(a==='down')adjustBox(0,step,0,0);
+ if(a==='narrow')adjustBox(0,0,-step,0);if(a==='wide')adjustBox(0,0,step,0);
+ if(a==='short')adjustBox(0,0,0,-step);if(a==='tall')adjustBox(0,0,0,step);
+ if(a==='select'&&boxRect){const r=boxLayer.getBoundingClientRect();selectionFromBox({left:r.left+boxRect.left,top:r.top+boxRect.top,right:r.left+boxRect.left+boxRect.width,bottom:r.top+boxRect.top+boxRect.height});}
+});
 function textTokens(){
  const out=[],walker=document.createTreeWalker($('textLayer'),NodeFilter.SHOW_TEXT);
  let node,order=0;
@@ -85,23 +116,6 @@ function selectionFromBox(box){
  if(boxNode)boxNode.classList.add('selected');
  setBoxMode(false);hint('Text selected. Replacement panel neeche khol diya gaya hai.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';setTimeout(()=>$('editPanel').scrollIntoView({behavior:'smooth',block:'start'}),80);
 }
-const activePointers=new Map();let panState=null;
- boxLayer.addEventListener('pointerdown',e=>{
-  if(!boxMode||e.pointerType==='mouse'&&e.button!==0)return;
-  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(activePointers.size===2){boxStart=null;boxPointer=null;clearBoxVisual();const p=[...activePointers.values()];panState={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,left:$('pageScroll').scrollLeft,top:$('pageScroll').scrollTop};e.preventDefault();return;}
-  if(activePointers.size>2){e.preventDefault();return;}
-  boxPointer=e.pointerId;boxStart={x:e.clientX,y:e.clientY};try{boxLayer.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();showBox({left:e.clientX,top:e.clientY,width:1,height:1});
- });
- boxLayer.addEventListener('pointermove',e=>{
-  if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(activePointers.size>=2&&panState){const p=[...activePointers.values()],x=(p[0].x+p[1].x)/2,y=(p[0].y+p[1].y)/2;$('pageScroll').scrollLeft=panState.left+(panState.x-x);$('pageScroll').scrollTop=panState.top+(panState.y-y);return;}
-  if(boxPointer!==e.pointerId||!boxStart)return;
-  const left=Math.min(boxStart.x,e.clientX),top=Math.min(boxStart.y,e.clientY);showBox({left,top,width:Math.abs(e.clientX-boxStart.x),height:Math.abs(e.clientY-boxStart.y)});
- });
- function finishBoxPointer(e,cancelled){if(!activePointers.has(e.pointerId))return;const wasPan=activePointers.size>=2;activePointers.delete(e.pointerId);if(wasPan){panState=null;boxStart=null;boxPointer=null;return;}if(boxPointer!==e.pointerId||!boxStart)return;const box={left:Math.min(boxStart.x,e.clientX),right:Math.max(boxStart.x,e.clientX),top:Math.min(boxStart.y,e.clientY),bottom:Math.max(boxStart.y,e.clientY)};boxStart=null;boxPointer=null;if(cancelled){clearBoxVisual();return;}if(box.right-box.left<4||box.bottom-box.top<4){clearBoxVisual();hint('Text ke gird bara box banayein.');return;}selectionFromBox(box);}
- boxLayer.addEventListener('pointerup',e=>finishBoxPointer(e,false));
- boxLayer.addEventListener('pointercancel',e=>finishBoxPointer(e,true));
  $('applyEdit').onclick=()=>{if(!S.selection)return;const text=$('replacementText').value;if(!text.trim())return;const p=S.selection.properties;S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,color:$('textColor').value,fontName:S.fontName,fontFamily:p.fontFamily,weight:p.weight,style:p.style,direction:p.direction});const r=S.selection.rect,m=document.createElement('div');m.className='edit-mask';m.style.cssText='left:'+Math.max(0,r.left-1)+'px;top:'+Math.max(0,r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px';$('editOverlay').appendChild(m);getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement queued. You can select another area or save.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement queued. Export to create a new PDF copy.');};
 $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const face=new FontFace('UserPDFFont',await f.arrayBuffer());await face.load();document.fonts.add(face);S.fontName='UserPDFFont';$('fontStatus').textContent='Loaded: '+f.name;}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
