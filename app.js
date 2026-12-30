@@ -19,8 +19,8 @@ function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}}
 function setBoxMode(on){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
  boxLayer.style.pointerEvents=boxMode?'auto':'none';
- $('pageScroll').style.touchAction=boxMode?'none':'pan-y';
- $('pageStage').style.touchAction=boxMode?'none':'pan-y';
+ $('pageScroll').style.touchAction='pan-y';
+ $('pageStage').style.touchAction='pan-y';
  boxBtn.setAttribute('aria-pressed',String(boxMode));
  if(boxMode){clearBoxVisual();hint('Box Select ON: ek hi line ke gird box banayein.');}
  else{boxStart=null;boxPointer=null;hint('Box Select OFF: ab PDF normal scroll hoga.');}
@@ -85,26 +85,24 @@ function selectionFromBox(box){
  if(boxNode)boxNode.classList.add('selected');
  setBoxMode(false);hint('One line selected. Check the preview, then enter replacement text.');
 }
-boxLayer.addEventListener('pointerdown',e=>{
- if(!boxMode||e.pointerType==='mouse'&&e.button!==0)return;
- e.preventDefault();boxPointer=e.pointerId;boxStart={x:e.clientX,y:e.clientY};
- showBox({left:e.clientX,top:e.clientY,width:1,height:1});
- try{boxLayer.setPointerCapture(e.pointerId);}catch(_){}
-});
-boxLayer.addEventListener('pointermove',e=>{
- if(boxPointer!==e.pointerId||!boxStart)return;
- const left=Math.min(boxStart.x,e.clientX),top=Math.min(boxStart.y,e.clientY);
- showBox({left,top,width:Math.abs(e.clientX-boxStart.x),height:Math.abs(e.clientY-boxStart.y)});
-});
-boxLayer.addEventListener('pointerup',e=>{
- if(boxPointer!==e.pointerId||!boxStart)return;
- const box={left:Math.min(boxStart.x,e.clientX),right:Math.max(boxStart.x,e.clientX),top:Math.min(boxStart.y,e.clientY),bottom:Math.max(boxStart.y,e.clientY)};
- boxStart=null;boxPointer=null;
- if(box.right-box.left<4||box.bottom-box.top<4){clearBoxVisual();hint('Text ke gird thora bara box banayein.');return;}
- selectionFromBox(box);
-});
-boxLayer.addEventListener('pointercancel',()=>{boxStart=null;boxPointer=null;clearBoxVisual();});
-$('applyEdit').onclick=()=>{if(!S.selection)return;const text=$('replacementText').value;if(!text.trim())return;const p=S.selection.properties;S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,color:$('textColor').value,fontName:S.fontName,fontFamily:p.fontFamily,weight:p.weight,style:p.style,direction:p.direction});const r=S.selection.rect,m=document.createElement('div');m.className='edit-mask';m.style.cssText='left:'+Math.max(0,r.left-1)+'px;top:'+Math.max(0,r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px';$('editOverlay').appendChild(m);getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement queued. You can select another area or save.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement queued. Export to create a new PDF copy.');};
+const activePointers=new Map();let panState=null;
+ boxLayer.addEventListener('pointerdown',e=>{
+  if(!boxMode||e.pointerType==='mouse'&&e.button!==0)return;
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size===2){boxStart=null;boxPointer=null;clearBoxVisual();const p=[...activePointers.values()];panState={y:(p[0].y+p[1].y)/2,top:$('pageScroll').scrollTop};e.preventDefault();return;}
+  if(activePointers.size>2){e.preventDefault();return;}
+  boxPointer=e.pointerId;boxStart={x:e.clientX,y:e.clientY};try{boxLayer.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();showBox({left:e.clientX,top:e.clientY,width:1,height:1});
+ });
+ boxLayer.addEventListener('pointermove',e=>{
+  if(!activePointers.has(e.pointerId))return;activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(activePointers.size>=2&&panState){const p=[...activePointers.values()],y=(p[0].y+p[1].y)/2;$('pageScroll').scrollTop=panState.top+(panState.y-y);return;}
+  if(boxPointer!==e.pointerId||!boxStart)return;
+  const left=Math.min(boxStart.x,e.clientX),top=Math.min(boxStart.y,e.clientY);showBox({left,top,width:Math.abs(e.clientX-boxStart.x),height:Math.abs(e.clientY-boxStart.y)});
+ });
+ function finishBoxPointer(e,cancelled){if(!activePointers.has(e.pointerId))return;const wasPan=activePointers.size>=2;activePointers.delete(e.pointerId);if(wasPan){panState=null;boxStart=null;boxPointer=null;return;}if(boxPointer!==e.pointerId||!boxStart)return;const box={left:Math.min(boxStart.x,e.clientX),right:Math.max(boxStart.x,e.clientX),top:Math.min(boxStart.y,e.clientY),bottom:Math.max(boxStart.y,e.clientY)};boxStart=null;boxPointer=null;if(cancelled){clearBoxVisual();return;}if(box.right-box.left<4||box.bottom-box.top<4){clearBoxVisual();hint('Text ke gird bara box banayein.');return;}selectionFromBox(box);}
+ boxLayer.addEventListener('pointerup',e=>finishBoxPointer(e,false));
+ boxLayer.addEventListener('pointercancel',e=>finishBoxPointer(e,true));
+ $('applyEdit').onclick=()=>{if(!S.selection)return;const text=$('replacementText').value;if(!text.trim())return;const p=S.selection.properties;S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,color:$('textColor').value,fontName:S.fontName,fontFamily:p.fontFamily,weight:p.weight,style:p.style,direction:p.direction});const r=S.selection.rect,m=document.createElement('div');m.className='edit-mask';m.style.cssText='left:'+Math.max(0,r.left-1)+'px;top:'+Math.max(0,r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px';$('editOverlay').appendChild(m);getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement queued. You can select another area or save.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement queued. Export to create a new PDF copy.');};
 $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const face=new FontFace('UserPDFFont',await f.arrayBuffer());await face.load();document.fonts.add(face);S.fontName='UserPDFFont';$('fontStatus').textContent='Loaded: '+f.name;}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
 function textImage(it){const d=3,w=Math.max(24,Math.ceil(it.rect.width*d)),h=Math.max(24,Math.ceil(it.rect.height*d)),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);const size=Math.max(6,it.fontSize)*S.scale*d;x.font=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+size+'px "'+(it.fontName||it.fontFamily||'Arial, sans-serif')+'"';x.fillStyle=it.color;x.textBaseline='middle';x.direction=rtl(it.text)?'rtl':'ltr';x.textAlign=rtl(it.text)?'right':'left';const pad=3*d,max=w-pad*2;let lines=[it.text];if(x.measureText(it.text).width>max){lines=[];let line='';for(const ch of Array.from(it.text)){if(line&&x.measureText(line+ch).width>max){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);}const lh=Math.min(size*1.16,(h-pad*2)/lines.length),sy=h/2-(lines.length-1)*lh/2;lines.forEach((line,i)=>x.fillText(line,x.direction==='rtl'?w-pad:pad,sy+i*lh,max));return c.toDataURL('image/png');}
