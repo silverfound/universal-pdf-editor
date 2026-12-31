@@ -123,7 +123,7 @@ function renderPageEdits(){
   const mask=document.createElement('div');mask.className='page-replacement-mask';
   mask.style.cssText='left:'+(r.left-1)+'px;top:'+(r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px;background:'+ (it.background||'#fff');
   const text=document.createElement('div');text.className='page-replacement-text';text.textContent=it.text;
-  text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;white-space:nowrap;overflow:hidden;color:'+it.color+';font-family:'+fontStack(it)+';font-weight:'+(it.weight==='Bold'?'700':'400')+';font-style:'+(it.style==='Italic'?'italic':'normal')+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+textDirection(it.text)+';text-align:'+(it.direction==='rtl'?'right':'left')+';-webkit-text-stroke:'+(it.borderWidth||0)+'px '+(it.borderColor||it.color);
+  text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;white-space:nowrap;overflow:hidden;color:'+it.color+';font-family:'+fontStack(it)+';font-weight:'+(it.weight==='Bold'?'700':'400')+';font-style:'+(it.style==='Italic'?'italic':'normal')+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+textDirection(it.text)+';text-align:'+(fieldAnchor(it.direction))+';-webkit-text-stroke:'+(it.borderWidth||0)+'px '+(it.borderColor||it.color);
   layer.append(mask,text);
   fitTextToWidth(text,r.width,Math.max(6,it.fontSize*S.scale));
  }
@@ -139,8 +139,8 @@ function beginInlineEdit(sel){
  const old=layer.querySelector('.inline-pdf-editor');if(old)old.remove();
  editor.className='inline-pdf-editor';editor.contentEditable='plaintext-only';editor.setAttribute('role','textbox');editor.setAttribute('aria-label','Edit selected PDF text');editor.spellcheck=false;editor.textContent=sel.text;
  const baseSize=Math.max(6,p.size*S.scale);
- editor.style.left=r.left+'px';editor.style.top=r.top+'px';editor.style.width=r.width+'px';editor.style.minWidth='0';editor.style.maxWidth=r.width+'px';editor.style.boxSizing='border-box';editor.style.minHeight=Math.max(22,r.height)+'px';editor.style.whiteSpace='nowrap';editor.style.overflow='hidden';editor.style.overflowWrap='normal';editor.style.background=p.background||'#fff';editor.style.color=p.color;editor.style.fontFamily=fontStack(p);editor.style.fontSize=baseSize+'px';editor.style.direction=textDirection(sel.text);editor.style.textAlign=p.direction==='rtl'?'right':'left';
- editor.addEventListener('input',()=>{sel.dirty=true;sel.text=editor.innerText.replace(/[\r\n]+/g,' ');if(editor.innerText!==sel.text)editor.innerText=sel.text;editor.style.direction=textDirection(sel.text);editor.style.textAlign=p.direction==='rtl'?'right':'left';fitTextToWidth(editor,r.width,Math.max(5,(+$('fontSize').value||p.size)*S.scale));$('replacementText').value=sel.text;$('selectedPreview').textContent=sel.text||'Type replacement text…';});
+ editor.style.left=r.left+'px';editor.style.top=r.top+'px';editor.style.width=r.width+'px';editor.style.minWidth='0';editor.style.maxWidth=r.width+'px';editor.style.boxSizing='border-box';editor.style.minHeight=Math.max(22,r.height)+'px';editor.style.whiteSpace='nowrap';editor.style.overflow='hidden';editor.style.overflowWrap='normal';editor.style.background=p.background||'#fff';editor.style.color=p.color;editor.style.fontFamily=fontStack(p);editor.style.fontSize=baseSize+'px';editor.style.direction=textDirection(sel.text);editor.style.textAlign=fieldAnchor(p.direction);
+ editor.addEventListener('input',()=>{sel.dirty=true;sel.text=editor.innerText.replace(/[\r\n]+/g,' ');if(editor.innerText!==sel.text)editor.innerText=sel.text;editor.style.direction=textDirection(sel.text);editor.style.textAlign=fieldAnchor(p.direction);fitTextToWidth(editor,r.width,Math.max(5,(+$('fontSize').value||p.size)*S.scale));$('replacementText').value=sel.text;$('selectedPreview').textContent=sel.text||'Type replacement text…';});
  editor.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('cancelEdit').click();}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('applyEdit').click();}});
  layer.append(editor);
  fitTextToWidth(editor,r.width,baseSize);
@@ -293,6 +293,7 @@ $('replacementText').oninput=()=>{const v=$('replacementText').value.replace(/[\
  $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const bytes=new Uint8Array(await f.arrayBuffer());const face=new FontFace('UserPDFFont',bytes);await face.load();document.fonts.add(face);S.fontName='UserPDFFont';S.fontAssets.UserPDFFont={bytes,name:f.name,cssName:'UserPDFFont',source:'user'};if(S.selection){S.selection.properties.renderFamily='UserPDFFont';S.selection.properties.fontKey='UserPDFFont';S.selection.properties.fontFamily=f.name;const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed)ed.style.fontFamily='\"UserPDFFont\"';} $('fontStatus').textContent='Loaded: '+f.name+' — will be embedded in the exported PDF.';}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
 function textDirection(t){return rtl(t)?'rtl':'ltr';}
+function fieldAnchor(layoutDirection){return layoutDirection==='rtl'?'right':'left';}
 function fitTextToWidth(element,width,baseSize){
  const available=Math.max(1,width);
  element.style.fontSize=Math.max(1,baseSize)+'px';
@@ -311,7 +312,7 @@ function textImage(it){
  const measured=x.measureText(it.text).width,fit=Math.min(1,maxTextW/Math.max(1,measured)),fittedSize=Math.max(0.5,size*fit),w=baseW;
  c.width=w;c.height=h;
  const ctx=c.getContext('2d');ctx.font=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+fittedSize+'px '+family;
- ctx.fillStyle=it.color;ctx.textBaseline='middle';ctx.direction=textDirection(it.text);ctx.textAlign=it.direction==='rtl'?'right':'left';
+ ctx.fillStyle=it.color;ctx.textBaseline='middle';ctx.direction=textDirection(it.text);ctx.textAlign=fieldAnchor(it.direction);
  const tx=it.direction==='rtl'?w-pad:pad;
  if(it.borderWidth>0){ctx.lineWidth=it.borderWidth*it.scale*d*fit;ctx.strokeStyle=it.borderColor||it.color;ctx.strokeText(it.text,tx,h/2);}
  ctx.fillText(it.text,tx,h/2);
