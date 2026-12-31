@@ -67,9 +67,9 @@ const boxControls=$('boxControls');
 function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}boxRect=null;}
 function drawBox(){
  if(!boxRect)return;
- if(!boxNode){boxNode=document.createElement('div');boxNode.className='box-selection-rect';boxLayer.appendChild(boxNode);}
+ if(!boxNode){boxNode=document.createElement('div');boxNode.className='box-selection-rect';boxLayer.appendChild(boxNode);attachBoxDrag();}
  boxNode.style.left=boxRect.left+'px';boxNode.style.top=boxRect.top+'px';
- boxNode.style.width=boxRect.width+'px';boxNode.style.height=boxRect.height+'px';
+ boxNode.style.width=boxRect.width+'px';boxNode.style.height=boxRect.height+'px';boxNode.style.pointerEvents='auto';boxNode.style.touchAction='none';attachBoxDrag();
 }
 function setBoxMode(on){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
@@ -80,13 +80,15 @@ function setBoxMode(on){
  else{hint('Box Select OFF: PDF normal move aur zoom ho sakta hai.');}
 }
 boxBtn.addEventListener('click',e=>{e.preventDefault();setBoxMode(!boxMode);});
+let boxDragging=false,boxDragStart=null,suppressBoxClick=false;
 boxLayer.addEventListener('click',e=>{
- if(!boxMode)return;
+ if(!boxMode||suppressBoxClick)return;
  const r=boxLayer.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  const w=Math.max(70,Math.min(150,r.width*.34)),h=32;
  boxRect={left:Math.max(0,Math.min(r.width-w,x-w/2)),top:Math.max(0,Math.min(r.height-h,y-h/2)),width:w,height:h};
  drawBox();hint('Box set ho gaya. Arrow aur size controls se text ke upar align karein, phir Select Text dabayein.');
 });
+function attachBoxDrag(){if(!boxNode||boxNode.dataset.dragReady)return;boxNode.dataset.dragReady='1';boxNode.addEventListener('pointerdown',e=>{if(!boxMode||!boxRect)return;e.preventDefault();e.stopPropagation();boxDragging=true;boxDragStart={x:e.clientX,y:e.clientY,left:boxRect.left,top:boxRect.top,id:e.pointerId};boxNode.setPointerCapture(e.pointerId);});boxNode.addEventListener('pointermove',e=>{if(!boxDragging||!boxDragStart||e.pointerId!==boxDragStart.id)return;const r=boxLayer.getBoundingClientRect();boxRect.left=Math.max(0,Math.min(r.width-boxRect.width,boxDragStart.left+e.clientX-boxDragStart.x));boxRect.top=Math.max(0,Math.min(r.height-boxRect.height,boxDragStart.top+e.clientY-boxDragStart.y));drawBox();});const end=e=>{if(!boxDragging)return;boxDragging=false;boxDragStart=null;suppressBoxClick=true;setTimeout(()=>suppressBoxClick=false,120);try{boxNode.releasePointerCapture(e.pointerId);}catch(err){}hint('Box ko ungli se move kar sakte hain; arrows se fine adjustment karein.');};boxNode.addEventListener('pointerup',end);boxNode.addEventListener('pointercancel',end);}
 function adjustBox(dx,dy,dw,dh){
  if(!boxRect){hint('Pehle PDF par text ke paas tap karke box rakhein.');return;}
  const r=boxLayer.getBoundingClientRect(),min=12;
@@ -150,16 +152,16 @@ function selectionFromBox(box){
  const right=Math.max(...selected.map(x=>x.rect.right)),bottom=Math.max(...selected.map(x=>x.rect.bottom));
  const first=selected[0],span=first.node.parentElement&&first.node.parentElement.closest('span'),idx=span?S.textDivs.indexOf(span):-1,item=idx>=0?S.textItems[idx]:null;
  const style=item&&S.textStyles?S.textStyles[item.fontName]||{}:{};
- const rawFont=(style.fontFamily||item&&item.fontName||'').replace(/["']/g,'');
+ const spanNode=first.node.parentElement&&first.node.parentElement.closest('span');let computed={};try{computed=spanNode?getComputedStyle(spanNode):{};}catch(e){}const rawFont=(computed.fontFamily||style.fontFamily||item&&item.fontName||'').replace(/["']/g,'');
  const fontName=item&&item.fontName||'',fontTest=(rawFont+' '+fontName).toLowerCase();
- const weight=/bold|black|heavy|demi|semibold/.test(fontTest)?'Bold':'Regular';
- const fontStyle=/italic|oblique/.test(fontTest)?'Italic':'Normal';
- const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,(bottom-top)/S.scale*.72);
+ const weight=(computed.fontWeight&&+computed.fontWeight>=600)||/bold|black|heavy|demi|semibold/.test(fontTest)?'Bold':'Regular';
+ const fontStyle=/italic|oblique/.test(computed.fontStyle||fontTest)?'Italic':'Normal';
+ const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,(bottom-top)/S.scale*.72);const renderedFontSize=parseFloat(computed.fontSize)||size;
  const rect={left:left-pageRect.left,top:top-pageRect.top,width:right-left,height:bottom-top};
  const background=sampleBackground(rect);
  const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
  const color=detectColor(rect,background);
- S.selection={text,originalText:text,rect,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,weight,style:fontStyle,size,color,direction,background}};
+ S.selection={text,originalText:text,rect,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,weight,style:fontStyle,size:renderedFontSize,color,direction,background}};
  $('selectedPreview').textContent=text;$('replacementText').value=text;
  $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;
  $('applyEdit').disabled=false;showProperties(S.selection.properties);
