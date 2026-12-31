@@ -16,11 +16,21 @@ async function render(){const p=await S.pdfJsDoc.getPage(S.page);if(S.fitToWidth
    try{
     let fo=null;
     if(p.commonObjs){
-     try{fo=p.commonObjs.get(key);}catch(e){}
-     if(!fo&&p.commonObjs.has&&p.commonObjs.has(key)){try{fo=p.commonObjs.get(key);}catch(e){}}
+     // PDF.js stores font objects under "font_<loadedName>", not the
+     // bare text-content fontName. Try both IDs for PDF.js 3.x compatibility.
+     for(const objectId of ['font_'+key,key]){
+      try{fo=p.commonObjs.get(objectId);}catch(e){}
+      if(fo)break;
+      try{if(p.commonObjs.has&&p.commonObjs.has(objectId))fo=p.commonObjs.get(objectId);}catch(e){}
+      if(fo)break;
+     }
     }
     if(!fo)continue;
-    const candidates=[fo.data,fo.fontData,fo.bytes,fo.file,fo.font&&fo.font.data];
+    const candidates=[
+     fo.data,fo.fontData,fo.bytes,fo.file,
+     fo.font&&fo.font.data,fo.data&&fo.data.data,
+     fo.fontData&&fo.fontData.data
+    ];
     let bytes=null;
     for(const raw of candidates){
      if(raw instanceof Uint8Array&&raw.length){bytes=new Uint8Array(raw);break;}
@@ -224,7 +234,19 @@ async function selectionFromBox(box){
  if(boxNode)boxNode.classList.add('selected');
  setBoxMode(false);hint('Text selected. Replacement panel neeche khol diya gaya hai.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';setTimeout(()=>$('editPanel').scrollIntoView({behavior:'smooth',block:'start'}),80);beginInlineEdit(S.selection);
 }
- $('applyEdit').onclick=()=>{if(!S.selection)return;const editor=$('editOverlay').querySelector('.inline-pdf-editor'),text=(editor?editor.innerText:$('replacementText').value).replace(/[\r\n]+/g,' ');const p=S.selection.properties;saveHistory();S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,scale:S.selection.scale||S.scale,color:$('textColor').value,background:p.background||'#ffffff',fontName:S.fontName||p.fontName,fontFamily:p.fontFamily,renderFamily:S.fontName==='UserPDFFont'?'UserPDFFont':p.renderFamily,fontKey:S.fontName==='UserPDFFont'?'UserPDFFont':p.fontKey,weight:p.weight,style:p.style,direction:p.direction});renderPageEdits();getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement saved on this page. Select another line or save PDF.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement saved on Page '+S.page+'.');syncHistoryButtons();};
+ $('applyEdit').onclick=async()=>{if(!S.selection)return;const editor=$('editOverlay').querySelector('.inline-pdf-editor'),text=(editor?editor.innerText:$('replacementText').value).replace(/[\r\n]+/g,' ');const p=S.selection.properties;
+ // Embedded PDF fonts are often subsets. If the replacement introduces
+ // characters absent from that subset, prefer the same full installed family.
+ const arabic=/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text);
+ const asset=p.pdfFontKey&&S.fontAssets[p.pdfFontKey];let subsetMissing=false;
+ if(arabic&&asset&&asset.bytes&&window.fontkit){
+  try{const parsed=window.fontkit.create(asset.bytes);subsetMissing=Array.from(text).some(ch=>!/[\s\p{P}\p{N}]/u.test(ch)&&!parsed.hasGlyphForCodePoint(ch.codePointAt(0)));}catch(e){subsetMissing=true;}
+ }
+ if(subsetMissing){
+  const localKey=await resolveLocalFont([p.pdfFontName,p.fontFamily,p.fontName]);
+  if(localKey){p.renderFamily=S.fontAssets[localKey].cssName;p.fontKey=localKey;p.localFontAvailable=true;}
+ }
+ saveHistory();S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,scale:S.selection.scale||S.scale,color:$('textColor').value,background:p.background||'#ffffff',fontName:S.fontName||p.fontName,fontFamily:p.fontFamily,renderFamily:S.fontName==='UserPDFFont'?'UserPDFFont':p.renderFamily,fontKey:S.fontName==='UserPDFFont'?'UserPDFFont':p.fontKey,weight:p.weight,style:p.style,direction:p.direction});renderPageEdits();getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement saved on this page. Select another line or save PDF.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement saved on Page '+S.page+'.');syncHistoryButtons();};
  $('undoBtn').onclick=undoEdit;$('redoBtn').onclick=redoEdit;
 $('replacementText').oninput=()=>{const v=$('replacementText').value.replace(/[\r\n]+/g,' '),ed=$('editOverlay').querySelector('.inline-pdf-editor');if(S.selection){S.selection.dirty=true;S.selection.text=v;}if(ed&&ed.innerText!==v)ed.innerText=v;$('selectedPreview').textContent=v||'Text will be removed';};
  $('fontSize').oninput=()=>{const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed&&S.selection){S.selection.dirty=true;ed.style.fontSize=(+$('fontSize').value*S.scale)+'px';}};
