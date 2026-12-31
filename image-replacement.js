@@ -63,7 +63,7 @@ state.layer.addEventListener('pointermove',moveDraw);
 state.layer.addEventListener('pointerup',endDraw);
 state.layer.addEventListener('pointercancel',endDraw);
 tool.addEventListener('click',()=>setActive(!state.active));
-$('chooseReplacementImage').addEventListener('click',()=>{if(!state.rect){$('hint').textContent='Pehle PDF par rectangle draw karein.';return;}$('replacementImageInput').click();});
+$('chooseReplacementImage').addEventListener('click',()=>{if(!state.rect){$('hint').textContent='Pehle PDF par rectangle draw karein.';return;}state.sourceMode='direct';$('replacementImageInput').click();});
 async function addReplacementFile(file,dataOverride=null,mimeOverride=null,nameOverride=null){
  if(!file||!state.rect)return;
  if(!dataOverride&&!/^image\/(png|jpeg|webp)$/.test(file.type)){alert('Please choose a PNG, JPG or WebP image.');return;}
@@ -80,7 +80,7 @@ function openCardCrop(file){
  const style=document.createElement('style');
  style.textContent='.card-crop-modal{position:fixed;inset:0;z-index:9999;background:#101827dd;display:grid;place-items:center;padding:12px}.card-crop-dialog{width:min(680px,100%);max-height:96vh;overflow:auto;background:#fff;border-radius:14px;padding:14px;display:grid;gap:10px;color:#152238}.card-crop-head{display:flex;justify-content:space-between;align-items:center}.card-crop-head button{font-size:24px;border:0;background:#edf1f7;border-radius:8px;width:36px;height:36px}.card-crop-dialog p{margin:0;color:#68758a;font-size:13px}.card-crop-viewport{max-height:66vh;overflow:auto;display:grid;place-items:center;background:#e8edf5;border-radius:9px;padding:8px;touch-action:pan-x pan-y}.card-crop-image-wrap{position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;user-select:none}.card-crop-image-wrap img{display:block;max-width:min(88vw,640px);max-height:62vh;width:auto;height:auto;pointer-events:none}.card-crop-selection{position:absolute;display:none;border:2px solid #00a884;background:#00a88422;box-shadow:0 0 0 9999px #10182744;pointer-events:none}.card-crop-actions{display:flex;justify-content:flex-end;gap:8px}.card-crop-actions button{border:1px solid #cbd5e2;border-radius:9px;padding:10px 13px;background:#edf1f7;font-weight:700}.card-crop-actions [data-crop-apply]{background:#087e62;color:#fff;border-color:#087e62}.card-crop-actions [disabled]{opacity:.45}';
  document.head.appendChild(style);document.body.appendChild(modal);
- const img=modal.querySelector('img'),wrap=modal.querySelector('.card-crop-image-wrap'),selection=modal.querySelector('.card-crop-selection'),apply=modal.querySelector('[data-crop-apply');
+ const img=modal.querySelector('img'),wrap=modal.querySelector('.card-crop-image-wrap'),selection=modal.querySelector('.card-crop-selection'),apply=modal.querySelector('[data-crop-apply]');
  let crop=null,start=null;
  const close=()=>{URL.revokeObjectURL(url);modal.remove();style.remove();};
  modal.querySelectorAll('[data-crop-cancel]').forEach(b=>b.addEventListener('click',close));
