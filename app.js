@@ -283,12 +283,14 @@ async function selectionFromBox(box){
  const rect={left:left-pageRect.left,top:top-pageRect.top,width:right-left,height:bottom-top};
  const background=sampleBackground(rect);
  const direction=originalTextDirection(text,item,first.node.parentElement&&first.node.parentElement.closest('span'));
- // Pair the original field's logical start with the opposite-script field's
- // logical end: English start = Arabic end; Arabic start = English end.
- // This is a physical edge captured from the ORIGINAL text, not the replacement.
- const anchor=pairedStartAnchor(direction);
- const paired=pairedEndpointForLine(chosen,allTokens,direction);
- const anchorX=paired?paired.x-pageRect.left:(anchor==='right'?right-pageRect.left:left-pageRect.left);
+ // A RTL value placed in the left (English) column is still anchored to its
+ // original physical LEFT ink edge: that is where the Arabic logical ending
+ // sits. Longer replacements must grow inward/right, not move this endpoint.
+ // Keep the existing right-edge behaviour for RTL text in the right column.
+ const leftColumnRTL=direction==='rtl'&&(rect.left+rect.width/2)<pageRect.width/2;
+ const anchor=leftColumnRTL?'left':pairedStartAnchor(direction);
+ const paired=leftColumnRTL?null:pairedEndpointForLine(chosen,allTokens,direction);
+ const anchorX=leftColumnRTL?left-pageRect.left:(paired?paired.x-pageRect.left:(anchor==='right'?right-pageRect.left:left-pageRect.left));
  const color=detectColor(rect,background);
  S.selection={text,originalText:text,rect,anchorX,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,pdfFontName:pdfFont.name||fontName,fontKey:pdfFont.bytes?item&&item.fontName||null:localFontKey,pdfFontKey:item&&item.fontName||null,renderFamily,embeddedFontAvailable:!!(pdfFont.bytes&&pdfFont.bytes.length),localFontAvailable:!!localFontKey,weight,style:fontStyle,size,color,direction,anchor,background}};
  $('selectedPreview').textContent=text;$('replacementText').value=text;S.activeLanguage=languageForText(text);S.selectedFont=matchLibraryFont(rawFont,S.activeLanguage);S.bold=weight==="Bold";S.italic=fontStyle==="Italic";S.borderWidth=0;populateFonts(S.activeLanguage,S.selectedFont||rawFont||null);$("boldBtn").setAttribute("aria-pressed",String(S.bold));$("italicBtn").setAttribute("aria-pressed",String(S.italic));S.numberStyle=/[٠-٩]/.test(text)?"ar":(/[۰-۹]/.test(text)?"fa":"en");$("numberStyle").value=S.numberStyle;
