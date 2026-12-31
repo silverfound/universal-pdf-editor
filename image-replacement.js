@@ -77,6 +77,18 @@ controls.addEventListener('click',e=>{
  const move=e.target.closest('[data-image-move]'),size=e.target.closest('[data-image-size]');if(!state.rect)return;
  if(move){const d=move.dataset.imageMove,step=e.shiftKey?16:5;if(d==='up')state.rect.top=Math.max(0,state.rect.top-step);if(d==='down')state.rect.top=Math.min(stage.clientHeight-state.rect.height,state.rect.top+step);if(d==='left')state.rect.left=Math.max(0,state.rect.left-step);if(d==='right')state.rect.left=Math.min(stage.clientWidth-state.rect.width,state.rect.left+step);}
  if(size){const factor=size.dataset.imageSize==='larger'?1.08:.92,cx=state.rect.left+state.rect.width/2,cy=state.rect.top+state.rect.height/2;state.rect.width=Math.max(14,Math.min(stage.clientWidth,state.rect.width*factor));state.rect.height=Math.max(14,Math.min(stage.clientHeight,state.rect.height*factor));state.rect.left=Math.max(0,Math.min(stage.clientWidth-state.rect.width,cx-state.rect.width/2));state.rect.top=Math.max(0,Math.min(stage.clientHeight-state.rect.height,cy-state.rect.height/2));}
+ const dimension=e.target.closest('[data-image-width], [data-image-height]');
+ if(dimension){
+  const axis=dimension.hasAttribute('data-image-width')?'width':'height';
+  const direction=dimension.dataset.imageWidth||dimension.dataset.imageHeight;
+  const delta=Math.max(4,Math.round((axis==='width'?state.rect.width:state.rect.height)*0.08));
+  const limit=axis==='width'?stage.clientWidth:stage.clientHeight;
+  const next=Math.max(14,Math.min(limit,state.rect[axis]+(direction==='increase'?delta:-delta)));
+  const change=next-state.rect[axis],center=state.rect[axis]/2;
+  state.rect[axis]=next;
+  if(axis==='width')state.rect.left=Math.max(0,Math.min(stage.clientWidth-next,state.rect.left-change/2));
+  else state.rect.top=Math.max(0,Math.min(stage.clientHeight-next,state.rect.top-change/2));
+ }
  showRect();
 });
 function undo(){if(!state.undo.length)return;state.redo.push(clone(state.items));state.items=state.undo.pop();historyButtons();renderPreview();}
