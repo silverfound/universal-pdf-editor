@@ -21,10 +21,11 @@
 .page-replacement-mask{position:absolute;z-index:3;pointer-events:none}
 .page-replacement-text{position:absolute;z-index:4;overflow:visible;white-space:nowrap;overflow-wrap:normal;pointer-events:none;padding:0 1px}
 
-/* Finger positioning for the active selection rectangle */
-.box-select-layer.active{touch-action:none!important}
-.box-selection-rect{pointer-events:auto;touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
-.box-selection-rect.selected{pointer-events:auto;touch-action:none}
+/* Keep native touch scrolling available while a selection box is active.
+   Box movement on touch devices uses the arrow controls; mouse drag remains enabled. */
+.box-select-layer.active{touch-action:pan-x pan-y!important}
+.box-selection-rect{pointer-events:auto;touch-action:pan-x pan-y;cursor:move;user-select:none;-webkit-user-select:none}
+.box-selection-rect.selected{pointer-events:auto;touch-action:pan-x pan-y}
 
 .type-tools{display:grid;gap:6px;padding:7px;background:#f7f9fd;border:1px solid var(--line);border-radius:9px}.type-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .language-menu{position:relative}.language-menu summary,.compact-actions>button,.size-control button{list-style:none;cursor:pointer;border:1px solid #cbd5e2;border-radius:7px;background:#fff;min-height:30px;padding:4px 8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px}.language-menu summary::-webkit-details-marker{display:none}.language-menu summary small{font-size:10px;font-weight:500}
