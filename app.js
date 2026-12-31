@@ -174,13 +174,13 @@ function setBoxMode(on){
 boxBtn.addEventListener('click',e=>{e.preventDefault();setBoxMode(!boxMode);});
 let boxDragging=false,boxDragStart=null,suppressBoxClick=false;
 boxLayer.addEventListener('click',e=>{
- if(!boxMode||suppressBoxClick)return;
+ if(!boxMode||suppressBoxClick||e.target.closest('.box-selection-rect'))return;
  const r=boxLayer.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  const w=Math.max(70,Math.min(150,r.width*.34)),h=32;
  boxRect={left:Math.max(0,Math.min(r.width-w,x-w/2)),top:Math.max(0,Math.min(r.height-h,y-h/2)),width:w,height:h};
- drawBox();hint('Box set ho gaya. Arrow aur size controls se text ke upar align karein, phir Select Text dabayein.');
+ drawBox();hint('Box set ho gaya. Page ko finger se scroll karein; arrows aur size controls se box adjust karein, phir Select Text dabayein.');
 });
-function attachBoxDrag(){if(!boxNode||boxNode.dataset.dragReady)return;boxNode.dataset.dragReady='1';boxNode.addEventListener('pointerdown',e=>{if(!boxMode||!boxRect)return;e.preventDefault();e.stopPropagation();boxDragging=true;boxDragStart={x:e.clientX,y:e.clientY,left:boxRect.left,top:boxRect.top,id:e.pointerId};boxNode.setPointerCapture(e.pointerId);});boxNode.addEventListener('pointermove',e=>{if(!boxDragging||!boxDragStart||e.pointerId!==boxDragStart.id)return;const r=boxLayer.getBoundingClientRect();boxRect.left=Math.max(0,Math.min(r.width-boxRect.width,boxDragStart.left+e.clientX-boxDragStart.x));boxRect.top=Math.max(0,Math.min(r.height-boxRect.height,boxDragStart.top+e.clientY-boxDragStart.y));drawBox();});const end=e=>{if(!boxDragging)return;boxDragging=false;boxDragStart=null;suppressBoxClick=true;setTimeout(()=>suppressBoxClick=false,120);try{boxNode.releasePointerCapture(e.pointerId);}catch(err){}hint('Box ko ungli se move kar sakte hain; arrows se fine adjustment karein.');};boxNode.addEventListener('pointerup',end);boxNode.addEventListener('pointercancel',end);}
+function attachBoxDrag(){if(!boxNode||boxNode.dataset.dragReady)return;boxNode.dataset.dragReady='1';boxNode.addEventListener('pointerdown',e=>{if(!boxMode||!boxRect||e.pointerType==='touch')return;e.preventDefault();e.stopPropagation();boxDragging=true;boxDragStart={x:e.clientX,y:e.clientY,left:boxRect.left,top:boxRect.top,id:e.pointerId};boxNode.setPointerCapture(e.pointerId);});boxNode.addEventListener('pointermove',e=>{if(!boxDragging||!boxDragStart||e.pointerId!==boxDragStart.id)return;const r=boxLayer.getBoundingClientRect();boxRect.left=Math.max(0,Math.min(r.width-boxRect.width,boxDragStart.left+e.clientX-boxDragStart.x));boxRect.top=Math.max(0,Math.min(r.height-boxRect.height,boxDragStart.top+e.clientY-boxDragStart.y));drawBox();});const end=e=>{if(!boxDragging)return;boxDragging=false;boxDragStart=null;suppressBoxClick=true;setTimeout(()=>suppressBoxClick=false,120);try{boxNode.releasePointerCapture(e.pointerId);}catch(err){}hint('Mouse se box drag karein; mobile par page scroll karein aur arrows se box adjust karein.');};boxNode.addEventListener('pointerup',end);boxNode.addEventListener('pointercancel',end);}
 function adjustBox(dx,dy,dw,dh){
  if(!boxRect){hint('Pehle PDF par text ke paas tap karke box rakhein.');return;}
  const r=boxLayer.getBoundingClientRect(),min=12;
