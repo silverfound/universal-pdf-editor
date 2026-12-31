@@ -68,11 +68,50 @@ async function addReplacementFile(file,dataOverride=null,mimeOverride=null,nameO
  if(!file||!state.rect)return;
  if(!dataOverride&&!/^image\/(png|jpeg|webp)$/.test(file.type)){alert('Please choose a PNG, JPG or WebP image.');return;}
  const data=dataOverride||await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
- const mime=mimeOverride||file.type;
- saveUndo();state.items.push({page:pageNumber(),rect:{...state.rect},stageWidth:stage.clientWidth,stageHeight:stage.clientHeight,data:String(data),mime,name:nameOverride||file.name});
- state.rect=null;state.layer.innerHTML='';controls.classList.add('hidden');renderPreview();
- $('hint').textContent='Image replacement isi PDF par apply ho gayi. Mazeed items replace karein; akhir mein Save PDF dabayein.';
+ openReplacementAdjuster({file,data:String(data),mime:mimeOverride||file.type,name:nameOverride||file.name});
 }
+function openReplacementAdjuster(payload){
+ const modal=document.createElement('div');
+ modal.className='replacement-adjust-modal';
+ modal.innerHTML='<div class="replacement-adjust-dialog" role="dialog" aria-modal="true" aria-label="Adjust replacement preview"><div class="replacement-adjust-head"><strong>Gallery replacement preview</strong><button type="button" data-adjust-cancel aria-label="Close">×</button></div><p>Photo, QR code ya barcode ko PDF mein apply karne se pehle position aur size adjust karein.</p><div class="replacement-adjust-frame"><div class="replacement-adjust-viewport"><img alt="Replacement preview" draggable="false"></div></div><div class="replacement-adjust-zoom"><button type="button" data-adjust-zoom="out">− Zoom</button><button type="button" data-adjust-zoom="in">+ Zoom</button><span data-adjust-zoom-label>100%</span></div><div class="replacement-adjust-tools"><section><strong>Position</strong><div class="replacement-adjust-arrows"><button type="button" data-adjust-move="up">↑</button><button type="button" data-adjust-move="left">←</button><button type="button" data-adjust-move="down">↓</button><button type="button" data-adjust-move="right">→</button></div><div class="replacement-adjust-steps"><button type="button" data-adjust-step="1" class="active">Fine 1px</button><button type="button" data-adjust-step="5">5px</button><button type="button" data-adjust-step="12">12px</button></div></section><section><strong>Size</strong><div class="replacement-adjust-size"><button type="button" data-adjust-size="width-down">W−</button><button type="button" data-adjust-size="width-up">W+</button><button type="button" data-adjust-size="height-down">H−</button><button type="button" data-adjust-size="height-up">H+</button></div><button type="button" class="replacement-adjust-reset" data-adjust-reset>Reset position & size</button></section></div><div class="replacement-adjust-actions"><button type="button" data-adjust-cancel>Cancel</button><button type="button" data-adjust-apply>Apply & Replace</button></div></div>';
+ const style=document.createElement('style');
+ style.textContent='.replacement-adjust-modal{position:fixed;inset:0;z-index:10000;background:#101827dd;display:grid;place-items:center;padding:8px}.replacement-adjust-dialog{width:min(620px,100%);max-height:98vh;overflow:auto;background:#fff;border-radius:14px;padding:12px;display:grid;gap:9px;color:#152238}.replacement-adjust-head{display:flex;align-items:center;justify-content:space-between}.replacement-adjust-head button{font-size:24px;border:0;border-radius:8px;width:36px;height:36px;background:#edf1f7}.replacement-adjust-dialog p{margin:0;color:#68758a;font-size:12px}.replacement-adjust-frame{display:grid;place-items:center;background:#e8edf5;border:1px dashed #98a6ba;border-radius:10px;padding:10px}.replacement-adjust-viewport{position:relative;width:min(100%,360px);height:220px;overflow:hidden;background:linear-gradient(45deg,#f3f5f8 25%,#fff 25%,#fff 50%,#f3f5f8 50%,#f3f5f8 75%,#fff 75%);background-size:16px 16px;border:2px solid #087e62;border-radius:4px;touch-action:none}.replacement-adjust-viewport img{position:absolute;max-width:none;max-height:none;user-select:none;pointer-events:none}.replacement-adjust-zoom,.replacement-adjust-actions,.replacement-adjust-steps,.replacement-adjust-size{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}.replacement-adjust-zoom button,.replacement-adjust-actions button,.replacement-adjust-steps button,.replacement-adjust-size button,.replacement-adjust-arrows button,.replacement-adjust-reset{border:1px solid #cbd5e2;border-radius:8px;padding:8px 11px;background:#edf1f7;font-weight:700;color:#152238}.replacement-adjust-zoom span{min-width:44px;text-align:center;font-size:12px}.replacement-adjust-tools{display:grid;grid-template-columns:1fr 1fr;gap:9px}.replacement-adjust-tools section{border:1px solid #dce3ed;border-radius:9px;padding:8px;display:grid;gap:7px}.replacement-adjust-tools strong{font-size:12px}.replacement-adjust-arrows{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,34px);gap:4px;justify-content:center}.replacement-adjust-arrows button{padding:3px}.replacement-adjust-arrows [data-adjust-move=up]{grid-column:2}.replacement-adjust-arrows [data-adjust-move=left]{grid-column:1;grid-row:2}.replacement-adjust-arrows [data-adjust-move=down]{grid-column:2;grid-row:2}.replacement-adjust-arrows [data-adjust-move=right]{grid-column:3;grid-row:2}.replacement-adjust-steps button{font-size:11px;padding:6px}.replacement-adjust-steps button.active{background:#087e62;color:#fff;border-color:#087e62}.replacement-adjust-size{display:grid;grid-template-columns:repeat(2,1fr)}.replacement-adjust-size button{padding:8px 4px}.replacement-adjust-reset{font-size:11px}.replacement-adjust-actions{justify-content:flex-end}.replacement-adjust-actions [data-adjust-apply]{background:#087e62;color:#fff;border-color:#087e62}@media(max-width:420px){.replacement-adjust-dialog{padding:9px}.replacement-adjust-viewport{height:190px}.replacement-adjust-tools{gap:6px}.replacement-adjust-tools section{padding:6px}.replacement-adjust-steps{gap:3px}.replacement-adjust-steps button{padding:5px 4px}}';
+ document.head.appendChild(style);document.body.appendChild(modal);
+ const img=modal.querySelector('img'),viewport=modal.querySelector('.replacement-adjust-viewport'),zoomLabel=modal.querySelector('[data-adjust-zoom-label]');
+ const targetRatio=state.rect.width/state.rect.height;let viewW=Math.min(360,220*targetRatio),viewH=viewW/targetRatio;if(viewH>220){viewH=220;viewW=viewH*targetRatio;}viewport.style.width=viewW+'px';viewport.style.height=viewH+'px';
+ let baseW=0,baseH=0,left=0,top=0,scaleX=1,scaleY=1,step=1,ready=false;
+ const close=()=>{modal.remove();style.remove();};
+ const paint=()=>{
+  if(!ready)return;
+  const w=baseW*scaleX,h=baseH*scaleY;
+  img.style.width=w+'px';img.style.height=h+'px';img.style.left=(left+(viewW-w)/2)+'px';img.style.top=(top+(viewH-h)/2)+'px';
+  zoomLabel.textContent=Math.round(((scaleX+scaleY)/2)*100)+'%';
+ };
+ const reset=()=>{
+  const fit=Math.min(viewW/img.naturalWidth,viewH/img.naturalHeight);
+  baseW=img.naturalWidth*fit;baseH=img.naturalHeight*fit;
+  left=0;top=0;scaleX=1;scaleY=1;ready=true;paint();
+ };
+ img.onload=reset;img.src=payload.data;
+ modal.querySelectorAll('[data-adjust-cancel]').forEach(b=>b.addEventListener('click',close));
+ modal.querySelectorAll('[data-adjust-step]').forEach(b=>b.addEventListener('click',()=>{step=Number(b.dataset.adjustStep);modal.querySelectorAll('[data-adjust-step]').forEach(x=>x.classList.toggle('active',x===b));}));
+ modal.querySelectorAll('[data-adjust-move]').forEach(b=>b.addEventListener('click',()=>{if(!ready)return;const d=b.dataset.adjustMove;if(d==='up')top-=step;if(d==='down')top+=step;if(d==='left')left-=step;if(d==='right')left+=step;paint();}));
+ modal.querySelectorAll('[data-adjust-zoom]').forEach(b=>b.addEventListener('click',()=>{if(!ready)return;const f=b.dataset.adjustZoom==='in'?1.08:.92;scaleX=Math.max(.2,Math.min(5,scaleX*f));scaleY=Math.max(.2,Math.min(5,scaleY*f));paint();}));
+ modal.querySelectorAll('[data-adjust-size]').forEach(b=>b.addEventListener('click',()=>{if(!ready)return;const d=b.dataset.adjustSize,f=d.endsWith('up')?1.06:.94;if(d.startsWith('width'))scaleX=Math.max(.2,Math.min(5,scaleX*f));else scaleY=Math.max(.2,Math.min(5,scaleY*f));paint();}));
+ modal.querySelector('[data-adjust-reset]').addEventListener('click',reset);
+ modal.querySelector('[data-adjust-apply]').addEventListener('click',()=>{
+  if(!ready||!state.rect){close();return;}
+  const ratio=Math.max(2,Math.min(5,Math.ceil(Math.max(state.rect.width,state.rect.height)/Math.max(1,Math.min(viewW,viewH))*3)));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(viewW*ratio));canvas.height=Math.max(1,Math.round(viewH*ratio));
+  const ctx=canvas.getContext('2d'),w=baseW*scaleX,h=baseH*scaleY,x=left+(viewW-w)/2,y=top+(viewH-h)/2;
+  ctx.drawImage(img,x*ratio,y*ratio,w*ratio,h*ratio);
+  const output=canvas.toDataURL('image/png');close();
+  saveUndo();state.items.push({page:pageNumber(),rect:{...state.rect},stageWidth:stage.clientWidth,stageHeight:stage.clientHeight,data:output,mime:'image/png',name:payload.name});
+  state.rect=null;state.layer.innerHTML='';controls.classList.add('hidden');renderPreview();
+  $('hint').textContent='Replacement preview approve ho gayi. PDF par result check karein; final PDF Save PDF se export hogi.';
+ });
+}
+
 function openCardCrop(file){
  const url=URL.createObjectURL(file),modal=document.createElement('div');
  modal.className='card-crop-modal';
