@@ -20,3 +20,8 @@
 .inline-pdf-editor{position:absolute;z-index:8;display:block;min-width:36px;padding:0 2px;border:1px solid #2458d3;outline:2px solid #2458d322;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.05;min-height:22px;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:manipulation;caret-color:#174fc9;box-shadow:0 1px 5px #14233a22}
 .page-replacement-mask{position:absolute;z-index:3;pointer-events:none}
 .page-replacement-text{position:absolute;z-index:4;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;padding:0 1px}
+
+/* Finger positioning for the active selection rectangle */
+.box-select-layer.active{touch-action:none!important}
+.box-selection-rect{pointer-events:auto;touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
+.box-selection-rect.selected{pointer-events:auto;touch-action:none}
