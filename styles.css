@@ -74,3 +74,8 @@
  .hint{top:121px}
  .box-controls{top:158px}
 }
+
+
+/* Touch the selection rectangle to move it; scroll the PDF from outside it. */
+.box-selection-rect{touch-action:none!important;cursor:grab}
+.box-selection-rect:active{cursor:grabbing}
