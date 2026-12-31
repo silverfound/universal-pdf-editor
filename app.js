@@ -297,7 +297,7 @@ async function selectionFromBox(box){
  if(paired)hint('Paired English/Arabic line detected; shared endpoint locked for preview and PDF export.');
  else hint('Matching opposite-script line was not found nearby; using the selected line endpoint.');
  clearBoxVisual();
- setBoxMode(false,true);hint('Text selected. Replacement panel neeche available hai; upar ke controls khule rahenge.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';beginInlineEdit(S.selection);updateInlineTypography();
+ setBoxMode(false,true);hint(paired?'Paired English/Arabic line detected; shared endpoint locked for preview and PDF export.':'Matching opposite-script line was not found nearby; using the selected line endpoint.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';beginInlineEdit(S.selection);updateInlineTypography();
 }
  $('applyEdit').onclick=async()=>{if(!S.selection)return;const editor=$('editOverlay').querySelector('.inline-pdf-editor'),text=(editor?editor.innerText:$('replacementText').value).replace(/[\r\n]+/g,' ');const p=S.selection.properties;
  // Embedded PDF fonts are often subsets. If the replacement introduces
