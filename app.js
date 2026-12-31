@@ -308,7 +308,7 @@ function fitTextToWidth(element,width,baseSize){
 function textImage(it){
  const d=4,baseW=Math.max(24,Math.ceil(it.rect.width*d)),h=Math.max(24,Math.ceil(it.rect.height*d)),c=document.createElement('canvas'),x=c.getContext('2d'),size=Math.max(6,it.fontSize)*it.scale*d,family=fontStack(it);
  const pad=3*d,maxTextW=Math.max(1,baseW-pad*2);
- x.font=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+size+'px '+family;
+ x.font=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+size+'px '+family;x.direction=textDirection(it.text);
  const measured=x.measureText(it.text).width,fit=Math.min(1,maxTextW/Math.max(1,measured)),fittedSize=Math.max(0.5,size*fit),w=baseW;
  c.width=w;c.height=h;
  const ctx=c.getContext('2d');ctx.font=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+fittedSize+'px '+family;
