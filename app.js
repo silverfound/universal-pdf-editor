@@ -55,10 +55,26 @@ function sampleBackground(rect){
   return '#'+vals.map(v=>med(v).toString(16).padStart(2,'0')).join('');
  }catch(e){return '#ffffff';}
 }
+function localFontCandidates(names){
+ const out=[];
+ for(const raw of names.filter(Boolean)){
+  const value=String(raw).replace(/["']/g,'').trim();
+  if(!value)continue;
+  const clean=value.replace(/^[A-Z]{6}\+/i,'').trim();
+  const variants=[clean,clean.replace(/[-_]+/g,' '),clean.replace(/([a-z])([A-Z])/g,'$1 $2'),clean.replace(/([A-Z])([A-Z][a-z])/g,'$1 $2')];
+  for(const v of variants){const n=v.replace(/\s+/g,' ').trim();if(n&&!out.some(x=>x.toLowerCase()===n.toLowerCase()))out.push(n);}
+ }
+ return out;
+}
 async function resolveLocalFont(names){
- for(const name of names.filter(Boolean).map(x=>String(x).replace(/[\"']/g,'').trim()).filter(Boolean)){
+ for(const name of localFontCandidates(names)){
   const key='local_'+name.replace(/[^a-z0-9_-]/gi,'_');if(S.fontAssets[key]&&S.fontAssets[key].cssName)return key;
-  try{const cssName='PDFLocal_'+key;const face=new FontFace(cssName,'local(\"'+name.replace(/[\\\"]+/g,'')+'\")');await face.load();document.fonts.add(face);S.fontAssets[key]={name,cssName,source:'local'};return key;}catch(e){}
+  try{
+   const cssName='PDFLocal_'+key,safe=name.replace(/["\\]/g,'');
+   const face=new FontFace(cssName,'local("'+safe+'")');
+   await face.load();document.fonts.add(face);
+   S.fontAssets[key]={name,cssName,source:'local'};return key;
+  }catch(e){}
  }
  return null;
 }
@@ -192,7 +208,7 @@ async function selectionFromBox(box){
  const right=Math.max(...selected.map(x=>x.rect.right)),bottom=Math.max(...selected.map(x=>x.rect.bottom));
  const first=selected[0],span=first.node.parentElement&&first.node.parentElement.closest('span'),idx=span?S.textDivs.indexOf(span):-1,item=idx>=0?S.textItems[idx]:null;
  const style=item&&S.textStyles?S.textStyles[item.fontName]||{}:{};
- const spanNode=first.node.parentElement&&first.node.parentElement.closest('span');let computed={};try{computed=spanNode?getComputedStyle(spanNode):{};}catch(e){}const pdfFont=S.fontAssets[item&&item.fontName||'']||{},rawFont=(pdfFont.name||computed.fontFamily||style.fontFamily||item&&item.fontName||'').replace(/[\"']/g,'');
+ const spanNode=first.node.parentElement&&first.node.parentElement.closest('span');let computed={};try{computed=spanNode?getComputedStyle(spanNode):{};}catch(e){}const pdfFont=S.fontAssets[item&&item.fontName||'']||{},rawFont=(pdfFont.name||style.fontFamily||computed.fontFamily||item&&item.fontName||'').replace(/[\"']/g,'').replace(/^[A-Z]{6}\\+/i,'');
  const fontName=item&&item.fontName||'',fontTest=(rawFont+' '+fontName).toLowerCase();let localFontKey=null;if(!pdfFont.cssName)localFontKey=await resolveLocalFont([pdfFont.name,computed.fontFamily,style.fontFamily,rawFont]);const renderFamily=pdfFont.cssName||(localFontKey&&S.fontAssets[localFontKey].cssName)||null;
  const weight=(computed.fontWeight&&+computed.fontWeight>=600)||/bold|black|heavy|demi|semibold/.test(fontTest)?'Bold':'Regular';
  const fontStyle=/italic|oblique/.test(computed.fontStyle||fontTest)?'Italic':'Normal';
