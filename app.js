@@ -154,19 +154,19 @@ const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxNode=null,boxRect=null;
 $('pageScroll').style.touchAction='pan-x pan-y';
 $('pageStage').style.touchAction='pan-x pan-y';
-boxLayer.style.pointerEvents='none';boxLayer.style.touchAction='pan-x pan-y';
+boxLayer.style.pointerEvents='none';boxLayer.style.touchAction='auto';
 const boxControls=$('boxControls');
 function clearBoxVisual(){if(boxNode){boxNode.remove();boxNode=null;}boxRect=null;}
 function drawBox(){
  if(!boxRect)return;
  if(!boxNode){boxNode=document.createElement('div');boxNode.className='box-selection-rect';boxLayer.appendChild(boxNode);attachBoxDrag();}
  boxNode.style.left=boxRect.left+'px';boxNode.style.top=boxRect.top+'px';
- boxNode.style.width=boxRect.width+'px';boxNode.style.height=boxRect.height+'px';boxNode.style.pointerEvents='auto';boxNode.style.touchAction='pan-x pan-y';attachBoxDrag();
+ boxNode.style.width=boxRect.width+'px';boxNode.style.height=boxRect.height+'px';boxNode.style.pointerEvents='auto';boxNode.style.touchAction='none';attachBoxDrag();
 }
 function setBoxMode(on,keepControls=false){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
- boxLayer.style.pointerEvents=boxMode?'auto':'none';boxLayer.style.touchAction='pan-x pan-y';boxControls.classList.toggle('hidden',!boxMode&&!keepControls);
- $('pageScroll').style.touchAction='pan-x pan-y';$('pageStage').style.touchAction='pan-x pan-y';
+ boxLayer.style.pointerEvents=boxMode?'auto':'none';boxLayer.style.touchAction='auto';boxControls.classList.toggle('hidden',!boxMode&&!keepControls);
+ $('pageScroll').style.touchAction='pan-x pan-y';$('pageStage').style.touchAction='auto';
  boxBtn.setAttribute('aria-pressed',String(boxMode));
  if(boxMode){clearBoxVisual();hint('PDF par text ke paas ek dafa tap karein. Phir arrows se box adjust karein.');}
  else{hint('Box Select OFF: PDF normal move aur zoom ho sakta hai.');}
@@ -176,7 +176,7 @@ let boxDragging=false,boxDragStart=null,suppressBoxClick=false;
 boxLayer.addEventListener('click',e=>{
  if(!boxMode||suppressBoxClick||e.target.closest('.box-selection-rect'))return;
  const r=boxLayer.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
- const w=Math.max(70,Math.min(150,r.width*.34)),h=32;
+ const w=Math.min(r.width,Math.max(54,Math.min(92,r.width*.22))),h=24;
  boxRect={left:Math.max(0,Math.min(r.width-w,x-w/2)),top:Math.max(0,Math.min(r.height-h,y-h/2)),width:w,height:h};
  drawBox();hint('Box ko finger ya mouse se drag karein. PDF page ko box ke bahar se finger se scroll karein; arrows/size controls bhi available hain.');
 });
