@@ -96,7 +96,7 @@ function beginInlineEdit(sel){
  const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
  setTimeout(()=>{editor.scrollIntoView({behavior:'smooth',block:'center'});},60);
 }
-function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.pdfFontName||p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();const ef=$('detectedEmbeddedFont');if(ef)const asset=p.fontKey&&S.fontAssets[p.fontKey];ef.textContent=p.embeddedFontAvailable?'Embedded font extracted':(p.localFontAvailable?'Installed font found — visual export':(asset&&asset.source==='pdf-font-object-no-data'?'PDF font object found, but no embedded font program is available':(p.fontFamily?'Font extraction not available from this PDF':'Unavailable')));$('detectedProperties').classList.remove('hidden');}
+function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.pdfFontName||p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();const ef=$('detectedEmbeddedFont');if(ef)const asset=p.pdfFontKey&&S.fontAssets[p.pdfFontKey];ef.textContent=p.embeddedFontAvailable?'Embedded font extracted':(p.localFontAvailable?'Installed font found — visual export':(asset&&asset.source==='pdf-font-object-no-data'?'PDF font object found, but no embedded font program is available':(p.fontFamily?'Font extraction not available from this PDF':'Unavailable')));$('detectedProperties').classList.remove('hidden');}
 // Tap once to place a selection box; adjust it with the on-screen arrow/size controls.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxNode=null,boxRect=null;
@@ -201,7 +201,7 @@ async function selectionFromBox(box){
  const background=sampleBackground(rect);
  const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
  const color=detectColor(rect,background);
- S.selection={text,originalText:text,rect,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,pdfFontName:pdfFont.name||fontName,fontKey:pdfFont.bytes?item&&item.fontName||null:localFontKey,renderFamily,embeddedFontAvailable:!!(pdfFont.bytes&&pdfFont.bytes.length),localFontAvailable:!!localFontKey,weight,style:fontStyle,size,color,direction,background}};
+ S.selection={text,originalText:text,rect,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,pdfFontName:pdfFont.name||fontName,fontKey:pdfFont.bytes?item&&item.fontName||null:localFontKey,pdfFontKey:item&&item.fontName||null,renderFamily,embeddedFontAvailable:!!(pdfFont.bytes&&pdfFont.bytes.length),localFontAvailable:!!localFontKey,weight,style:fontStyle,size,color,direction,background}};
  $('selectedPreview').textContent=text;$('replacementText').value=text;
  $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;
  $('applyEdit').disabled=false;showProperties(S.selection.properties);
