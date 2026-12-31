@@ -367,7 +367,7 @@ function fitTextToWidth(element,baseSize,anchor='left',anchorX=0){
 }
 async function textImage(it){
  const d=4,baseW=Math.max(24,Math.ceil(it.rect.width*d)),baseH=Math.max(24,Math.ceil(it.rect.height*d)),c=document.createElement('canvas'),size=Math.max(6,it.fontSize)*it.scale*d,family=fontStack(it);
- const fontSpec=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+size+'px '+family;
+ const fontSpec=(it.style==='Italic'?'italic ':'')+(it.weight==='Bold'?'bold ':'')+size+'px '+family,pad=3*d;
  // Wait for the exact font stack before measuring or rasterizing. This keeps
  // the metrics and fillText() on the same loaded font faces.
  try{await document.fonts.load(fontSpec,it.text);}catch(e){}
