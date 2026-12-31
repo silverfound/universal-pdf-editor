@@ -94,6 +94,7 @@ function cssFamily(p){
  return f?'"'+f+'", '+fallback:fallback;
 }
 function fontStack(p){
+ if(p.forceSingleFont&&p.renderFamily)return '"'+String(p.renderFamily).replace(/["']/g,'')+'", serif';
  const names=[];
  for(const n of [p.renderFamily,p.fallbackFamily])if(n&&!names.includes(n))names.push('"'+String(n).replace(/["']/g,'')+'"');
  names.push(cssFamily(p));
@@ -254,11 +255,18 @@ async function selectionFromBox(box){
    'DroidArabicKufi','Droid Arabic Kufi','DroidArabicKufi Regular',
    'Droid Arabic Kufi Regular','Noto Naskh Arabic','Noto Sans Arabic'
   ]);
-  if(localKey){p.fallbackFamily=S.fontAssets[localKey].cssName;p.localFontAvailable=true;}
-  // Keep the embedded subset first for glyphs it contains; use the full
-  // installed font as per-character fallback for missing Arabic glyphs.
+  if(localKey){
+   // A subset font can contain only part of an Arabic alphabet. Do not let
+   // the browser mix subset glyphs with fallback glyphs in one word.
+   // Render the complete replacement with one full installed font instead.
+   p.renderFamily=S.fontAssets[localKey].cssName;
+   p.fallbackFamily=null;
+   p.forceSingleFont=true;
+   p.fontKey=null;
+   p.localFontAvailable=true;
+  }
  }
- saveHistory();S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,scale:S.selection.scale||S.scale,color:$('textColor').value,background:p.background||'#ffffff',fontName:S.fontName||p.fontName,fontFamily:p.fontFamily,renderFamily:S.fontName==='UserPDFFont'?'UserPDFFont':p.renderFamily,fallbackFamily:p.fallbackFamily,fontKey:S.fontName==='UserPDFFont'?'UserPDFFont':p.fontKey,weight:p.weight,style:p.style,direction:p.direction});renderPageEdits();getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement saved on this page. Select another line or save PDF.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement saved on Page '+S.page+'.');syncHistoryButtons();};
+ saveHistory();S.replacements.push({page:S.page,rect:{...S.selection.rect},text,fontSize:+$('fontSize').value||p.size,scale:S.selection.scale||S.scale,color:$('textColor').value,background:p.background||'#ffffff',fontName:S.fontName||p.fontName,fontFamily:p.fontFamily,renderFamily:S.fontName==='UserPDFFont'?'UserPDFFont':p.renderFamily,fallbackFamily:p.fallbackFamily,forceSingleFont:!!p.forceSingleFont,fontKey:S.fontName==='UserPDFFont'?'UserPDFFont':p.fontKey,weight:p.weight,style:p.style,direction:p.direction});renderPageEdits();getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement saved on this page. Select another line or save PDF.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement saved on Page '+S.page+'.');syncHistoryButtons();};
  $('undoBtn').onclick=undoEdit;$('redoBtn').onclick=redoEdit;
 $('replacementText').oninput=()=>{const v=$('replacementText').value.replace(/[\r\n]+/g,' '),ed=$('editOverlay').querySelector('.inline-pdf-editor');if(S.selection){S.selection.dirty=true;S.selection.text=v;}if(ed&&ed.innerText!==v)ed.innerText=v;$('selectedPreview').textContent=v||'Text will be removed';};
  $('fontSize').oninput=()=>{const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed&&S.selection){S.selection.dirty=true;ed.style.fontSize=(+$('fontSize').value*S.scale)+'px';}};
