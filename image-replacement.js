@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const stage=$('pageStage'), scroll=$('pageScroll'), input=$('pdfInput');
 const tool=$('imageReplaceBtn'), controls=$('imageReplaceControls');
 if(!stage||!tool||!controls||!window.PDFLib)return;
-const state={active:false,drawing:false,start:null,rect:null,page:1,items:[],undo:[],redo:[],layer:null,preview:null};
+const state={active:false,drawing:false,start:null,rect:null,page:1,items:[],undo:[],redo:[],layer:null,preview:null,sourceMode:'direct'};
 const clone=a=>JSON.parse(JSON.stringify(a));
 function pageNumber(){const m=($('pageLabel').textContent||'Page 1').match(/Page\s+(\d+)/i);return m?+m[1]:1;}
 function saveUndo(){state.undo.push(clone(state.items));if(state.undo.length>60)state.undo.shift();state.redo=[];historyButtons();}
@@ -64,14 +64,49 @@ state.layer.addEventListener('pointerup',endDraw);
 state.layer.addEventListener('pointercancel',endDraw);
 tool.addEventListener('click',()=>setActive(!state.active));
 $('chooseReplacementImage').addEventListener('click',()=>{if(!state.rect){$('hint').textContent='Pehle PDF par rectangle draw karein.';return;}$('replacementImageInput').click();});
-$('replacementImageInput').addEventListener('change',async e=>{
- const file=e.target.files&&e.target.files[0];if(!file||!state.rect)return;
- if(!/^image\/(png|jpeg|webp)$/.test(file.type)){alert('Please choose a PNG, JPG or WebP image.');e.target.value='';return;}
- const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
- saveUndo();state.items.push({page:pageNumber(),rect:{...state.rect},stageWidth:stage.clientWidth,stageHeight:stage.clientHeight,data:String(data),mime:file.type,name:file.name});
- state.rect=null;state.layer.innerHTML='';controls.classList.add('hidden');e.target.value='';renderPreview();
+async function addReplacementFile(file,dataOverride=null,mimeOverride=null,nameOverride=null){
+ if(!file||!state.rect)return;
+ if(!dataOverride&&!/^image\/(png|jpeg|webp)$/.test(file.type)){alert('Please choose a PNG, JPG or WebP image.');return;}
+ const data=dataOverride||await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+ const mime=mimeOverride||file.type;
+ saveUndo();state.items.push({page:pageNumber(),rect:{...state.rect},stageWidth:stage.clientWidth,stageHeight:stage.clientHeight,data:String(data),mime,name:nameOverride||file.name});
+ state.rect=null;state.layer.innerHTML='';controls.classList.add('hidden');renderPreview();
  $('hint').textContent='Image replacement isi PDF par apply ho gayi. Mazeed items replace karein; akhir mein Save PDF dabayein.';
+}
+function openCardCrop(file){
+ const url=URL.createObjectURL(file),modal=document.createElement('div');
+ modal.className='card-crop-modal';
+ modal.innerHTML='<div class="card-crop-dialog" role="dialog" aria-modal="true" aria-label="Crop portrait from card"><div class="card-crop-head"><strong>Card se portrait crop karein</strong><button type="button" data-crop-cancel aria-label="Close">×</button></div><p>Crop box ko card ki sirf portrait photo ke gird set karein.</p><div class="card-crop-viewport"><div class="card-crop-image-wrap"><img alt="Selected card" draggable="false"><div class="card-crop-selection"></div></div></div><div class="card-crop-actions"><button type="button" data-crop-cancel>Cancel</button><button type="button" data-crop-apply disabled>Use Photo & Replace</button></div></div>';
+ const style=document.createElement('style');
+ style.textContent='.card-crop-modal{position:fixed;inset:0;z-index:9999;background:#101827dd;display:grid;place-items:center;padding:12px}.card-crop-dialog{width:min(680px,100%);max-height:96vh;overflow:auto;background:#fff;border-radius:14px;padding:14px;display:grid;gap:10px;color:#152238}.card-crop-head{display:flex;justify-content:space-between;align-items:center}.card-crop-head button{font-size:24px;border:0;background:#edf1f7;border-radius:8px;width:36px;height:36px}.card-crop-dialog p{margin:0;color:#68758a;font-size:13px}.card-crop-viewport{max-height:66vh;overflow:auto;display:grid;place-items:center;background:#e8edf5;border-radius:9px;padding:8px;touch-action:pan-x pan-y}.card-crop-image-wrap{position:relative;display:inline-block;max-width:100%;line-height:0;touch-action:none;user-select:none}.card-crop-image-wrap img{display:block;max-width:min(88vw,640px);max-height:62vh;width:auto;height:auto;pointer-events:none}.card-crop-selection{position:absolute;display:none;border:2px solid #00a884;background:#00a88422;box-shadow:0 0 0 9999px #10182744;pointer-events:none}.card-crop-actions{display:flex;justify-content:flex-end;gap:8px}.card-crop-actions button{border:1px solid #cbd5e2;border-radius:9px;padding:10px 13px;background:#edf1f7;font-weight:700}.card-crop-actions [data-crop-apply]{background:#087e62;color:#fff;border-color:#087e62}.card-crop-actions [disabled]{opacity:.45}';
+ document.head.appendChild(style);document.body.appendChild(modal);
+ const img=modal.querySelector('img'),wrap=modal.querySelector('.card-crop-image-wrap'),selection=modal.querySelector('.card-crop-selection'),apply=modal.querySelector('[data-crop-apply');
+ let crop=null,start=null;
+ const close=()=>{URL.revokeObjectURL(url);modal.remove();style.remove();};
+ modal.querySelectorAll('[data-crop-cancel]').forEach(b=>b.addEventListener('click',close));
+ img.onload=()=>{crop=null;selection.style.display='none';};
+ img.src=url;
+ const point=e=>{const r=img.getBoundingClientRect();return{x:Math.max(0,Math.min(r.width,e.clientX-r.left)),y:Math.max(0,Math.min(r.height,e.clientY-r.top))};};
+ wrap.addEventListener('pointerdown',e=>{const p=point(e);start=p;crop={left:p.x,top:p.y,width:0,height:0};wrap.setPointerCapture(e.pointerId);selection.style.display='block';});
+ wrap.addEventListener('pointermove',e=>{if(!start)return;const p=point(e);crop={left:Math.min(start.x,p.x),top:Math.min(start.y,p.y),width:Math.abs(p.x-start.x),height:Math.abs(p.y-start.y)};Object.assign(selection.style,{left:crop.left+'px',top:crop.top+'px',width:crop.width+'px',height:crop.height+'px'});apply.disabled=crop.width<8||crop.height<8;});
+ const finish=()=>{start=null;};wrap.addEventListener('pointerup',finish);wrap.addEventListener('pointercancel',finish);
+ apply.addEventListener('click',async()=>{
+  if(!crop||crop.width<8||crop.height<8)return;
+  const scaleX=img.naturalWidth/img.getBoundingClientRect().width,scaleY=img.naturalHeight/img.getBoundingClientRect().height;
+  const sx=Math.round(crop.left*scaleX),sy=Math.round(crop.top*scaleY),sw=Math.max(1,Math.round(crop.width*scaleX)),sh=Math.max(1,Math.round(crop.height*scaleY));
+  const canvas=document.createElement('canvas');canvas.width=sw;canvas.height=sh;canvas.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,sw,sh);
+  const cropped=canvas.toDataURL('image/png');close();
+  await addReplacementFile(file,cropped,'image/png',file.name+' (portrait crop)');
+  $('hint').textContent='Card ka portrait PDF ki pehle se selected photo ki jagah lag gaya. Preview check karein.';
+ });
+}
+$('replacementImageInput').addEventListener('change',async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ if(state.sourceMode==='card'){state.sourceMode='direct';if(!/^image\/(png|jpeg|webp)$/.test(file.type)){alert('Please choose a PNG, JPG or WebP card image.');e.target.value='';return;}openCardCrop(file);}
+ else await addReplacementFile(file);
+ e.target.value='';
 });
+$('cropCardImage').addEventListener('click',()=>{if(!state.rect){$('hint').textContent='Pehle PDF par rectangle draw karein.';return;}state.sourceMode='card';$('replacementImageInput').click();});
 $('cancelImageSelection').addEventListener('click',()=>{state.rect=null;state.layer.innerHTML='';controls.classList.add('hidden');});
 controls.addEventListener('click',e=>{
  const move=e.target.closest('[data-image-move]'),size=e.target.closest('[data-image-size]');if(!state.rect)return;
