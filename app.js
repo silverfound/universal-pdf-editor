@@ -37,7 +37,7 @@ function renderPageEdits(){
   const mask=document.createElement('div');mask.className='page-replacement-mask';
   mask.style.cssText='left:'+(r.left-1)+'px;top:'+(r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px;background:'+ (it.background||'#fff');
   const text=document.createElement('div');text.className='page-replacement-text';text.textContent=it.text;
-  text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;color:'+it.color+';font-family:'+cssFamily(it)+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+it.direction+';text-align:'+(it.direction==='rtl'?'right':'left'); 
+  text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;color:'+it.color+';font-family:'+(it.renderFamily?'\"'+it.renderFamily+'\", ':'')+cssFamily(it)+';font-weight:'+(it.weight==='Bold'?'700':'400')+';font-style:'+(it.style==='Italic'?'italic':'normal')+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+it.direction+';text-align:'+(it.direction==='rtl'?'right':'left'); 
   layer.append(mask,text);
  }
 }
@@ -59,7 +59,7 @@ function beginInlineEdit(sel){
  const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
  setTimeout(()=>{editor.scrollIntoView({behavior:'smooth',block:'center'});},60);
 }
-function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();const ef=$('detectedEmbeddedFont');if(ef)ef.textContent=p.embeddedFontAvailable?'Extracted from PDF':(p.fontFamily?'Not embedded — checking installed/imported font':'Unavailable');$('detectedProperties').classList.remove('hidden');}
+function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.pdfFontName||p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();const ef=$('detectedEmbeddedFont');if(ef)ef.textContent=p.embeddedFontAvailable?'Extracted from PDF':(p.fontFamily?'Not embedded — checking installed/imported font':'Unavailable');$('detectedProperties').classList.remove('hidden');}
 // Tap once to place a selection box; adjust it with the on-screen arrow/size controls.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxNode=null,boxRect=null;
