@@ -79,3 +79,8 @@
 /* Touch the selection rectangle to move it; scroll the PDF from outside it. */
 .box-selection-rect{touch-action:none!important;cursor:grab}
 .box-selection-rect:active{cursor:grabbing}
+
+/* Touch drag isolation: only the visible box captures the finger; the page remains scrollable outside it. */
+.page-stage{touch-action:auto!important}
+.box-select-layer,.box-select-layer.active{touch-action:auto!important}
+.box-selection-rect{touch-action:none!important;min-width:0;min-height:0}
