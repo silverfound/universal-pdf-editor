@@ -253,7 +253,8 @@ async function selectionFromBox(box){
  const background=sampleBackground(rect);
  const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
  // Keep glyph shaping separate from the field's physical column alignment.
- const anchor=(rect.left+rect.width/2)>pageRect.width/2?'right':'left';
+ // Anchor from the original PDF text run, never from replacement script or page column.
+  const anchor=direction==='rtl'?'right':'left';
  const color=detectColor(rect,background);
  S.selection={text,originalText:text,rect,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,pdfFontName:pdfFont.name||fontName,fontKey:pdfFont.bytes?item&&item.fontName||null:localFontKey,pdfFontKey:item&&item.fontName||null,renderFamily,embeddedFontAvailable:!!(pdfFont.bytes&&pdfFont.bytes.length),localFontAvailable:!!localFontKey,weight,style:fontStyle,size,color,direction,anchor,background}};
  $('selectedPreview').textContent=text;$('replacementText').value=text;S.activeLanguage=languageForText(text);S.selectedFont=matchLibraryFont(rawFont,S.activeLanguage);S.bold=weight==="Bold";S.italic=fontStyle==="Italic";S.borderWidth=0;populateFonts(S.activeLanguage,S.selectedFont||rawFont||null);$("boldBtn").setAttribute("aria-pressed",String(S.bold));$("italicBtn").setAttribute("aria-pressed",String(S.italic));S.numberStyle=/[٠-٩]/.test(text)?"ar":(/[۰-۹]/.test(text)?"fa":"en");$("numberStyle").value=S.numberStyle;
