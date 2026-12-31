@@ -17,9 +17,9 @@
 .box-controls small{font-size:11px;color:#68758a}
 
 /* Inline, page-local text editing and saved replacement previews */
-.inline-pdf-editor{position:absolute;z-index:8;display:block;width:max-content;min-width:36px;max-width:none;padding:0 2px;border:1px solid #2458d3;outline:2px solid #2458d322;white-space:nowrap;overflow:visible;overflow-wrap:normal;line-height:1.05;min-height:22px;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:manipulation;caret-color:#174fc9;box-shadow:0 1px 5px #14233a22}
+.inline-pdf-editor{position:absolute;z-index:8;display:block;width:100%;min-width:0;max-width:100%;padding:0 2px;border:1px solid #2458d3;outline:2px solid #2458d322;white-space:nowrap;overflow:hidden;text-overflow:clip;overflow-wrap:normal;line-height:1.05;min-height:22px;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:manipulation;caret-color:#174fc9;box-shadow:0 1px 5px #14233a22}
 .page-replacement-mask{position:absolute;z-index:3;pointer-events:none}
-.page-replacement-text{position:absolute;z-index:4;overflow:visible;white-space:nowrap;overflow-wrap:normal;pointer-events:none;padding:0 1px}
+.page-replacement-text{position:absolute;z-index:4;overflow:hidden;text-overflow:clip;white-space:nowrap;overflow-wrap:normal;pointer-events:none;padding:0 1px;box-sizing:border-box}
 
 /* Keep native touch scrolling available while a selection box is active.
    Box movement on touch devices uses the arrow controls; mouse drag remains enabled. */
