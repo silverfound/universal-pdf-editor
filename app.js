@@ -4,26 +4,35 @@ const pdfjs=window.pdfjsLib;if(!pdfjs||!window.PDFLib){$('hint').textContent='PD
 pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 function hint(t){$('hint').textContent=t;}
 function controls(){$('pageLabel').textContent='Page '+S.page+' / '+S.pdfJsDoc.numPages;$('prevPage').disabled=S.page<=1;$('nextPage').disabled=S.page>=S.pdfJsDoc.numPages;$('zoomLabel').textContent=Math.round(S.scale*80)+'%';}
-$('pdfInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{hint('Opening PDF locally…');const bytes=await f.arrayBuffer();const retainedUserFont=S.fontAssets.UserPDFFont;S.fontAssets={};if(retainedUserFont)S.fontAssets.UserPDFFont=retainedUserFont;S.originalBytes=bytes.slice(0);S.pdfJsDoc=await pdfjs.getDocument({data:bytes.slice(0)}).promise;S.pdfDoc=await PDFLib.PDFDocument.load(bytes.slice(0));S.replacements=[];S.undoStack=[];S.redoStack=[];S.page=1;$('welcome').classList.add('hidden');$('workspace').classList.remove('hidden');$('downloadBtn').disabled=false;await render();hint('Tap Box Select, tap near the text, adjust the box, then choose Select Text.');}catch(err){console.error(err);hint('Could not open this PDF. It may be protected or damaged.');}e.target.value='';};
+$('pdfInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{hint('Opening PDF locally…');const bytes=await f.arrayBuffer();const retainedUserFont=S.fontAssets.UserPDFFont;S.fontAssets={};if(retainedUserFont)S.fontAssets.UserPDFFont=retainedUserFont;S.originalBytes=bytes.slice(0);S.pdfJsDoc=await pdfjs.getDocument({data:bytes.slice(0),fontExtraProperties:true}).promise;S.pdfDoc=await PDFLib.PDFDocument.load(bytes.slice(0));S.replacements=[];S.undoStack=[];S.redoStack=[];S.page=1;$('welcome').classList.add('hidden');$('workspace').classList.remove('hidden');$('downloadBtn').disabled=false;await render();hint('Tap Box Select, tap near the text, adjust the box, then choose Select Text.');}catch(err){console.error(err);hint('Could not open this PDF. It may be protected or damaged.');}e.target.value='';};
 async function render(){const p=await S.pdfJsDoc.getPage(S.page);if(S.fitToWidth){const base=p.getViewport({scale:1}),available=Math.max(240,$('pageScroll').clientWidth-32);S.scale=Math.min(1.25,available/base.width);}const v=p.getViewport({scale:S.scale}),c=$('pdfCanvas'),ctx=c.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);c.width=Math.floor(v.width*dpr);c.height=Math.floor(v.height*dpr);c.style.width=v.width+'px';c.style.height=v.height+'px';$('pageStage').style.width=v.width+'px';$('pageStage').style.height=v.height+'px';ctx.setTransform(dpr,0,0,dpr,0,0);await p.render({canvasContext:ctx,viewport:v}).promise;const layer=$('textLayer');layer.innerHTML='';layer.style.width=v.width+'px';layer.style.height=v.height+'px';const tc=await p.getTextContent();S.textItems=tc.items;S.textStyles=tc.styles;
  try{
   await p.getOperatorList();
-  const fontIds=[...new Set((tc.items||[]).map(item=>item.fontName).filter(Boolean))];
+  const fontIds=[...new Set([
+   ...Object.keys(tc.styles||{}),
+   ...(tc.items||[]).map(item=>item.fontName).filter(Boolean)
+  ])];
   for(const key of fontIds){
    try{
-    const fo=p.commonObjs&&p.commonObjs.get(key);
+    let fo=null;
+    if(p.commonObjs){
+     try{fo=p.commonObjs.get(key);}catch(e){}
+     if(!fo&&p.commonObjs.has&&p.commonObjs.has(key)){try{fo=p.commonObjs.get(key);}catch(e){}}
+    }
     if(!fo)continue;
-    const raw=fo.data||fo.fontData||fo.bytes||fo.file;
+    const candidates=[fo.data,fo.fontData,fo.bytes,fo.file,fo.font&&fo.font.data];
     let bytes=null;
-    if(raw instanceof Uint8Array)bytes=new Uint8Array(raw);
-    else if(raw instanceof ArrayBuffer)bytes=new Uint8Array(raw.slice(0));
-    else if(ArrayBuffer.isView(raw))bytes=new Uint8Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));
+    for(const raw of candidates){
+     if(raw instanceof Uint8Array&&raw.length){bytes=new Uint8Array(raw);break;}
+     if(raw instanceof ArrayBuffer&&raw.byteLength){bytes=new Uint8Array(raw.slice(0));break;}
+     if(ArrayBuffer.isView(raw)&&raw.byteLength){bytes=new Uint8Array(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength));break;}
+    }
     const name=fo.name||fo.loadedName||fo.fallbackName||key;
     const cssName='PDFEmbedded_'+key.replace(/[^a-z0-9_-]/gi,'_');
-    S.fontAssets[key]={name,cssName:null,source:bytes&&bytes.length?'pdf-embedded':'pdf-metadata'};
-    if(bytes&&bytes.length){
+    S.fontAssets[key]={name,cssName:null,source:bytes?'pdf-embedded':'pdf-font-object-no-data',fontType:fo.fallbackName?'fallback':(fo.type||''),mimetype:fo.mimetype||''};
+    if(bytes){
      S.fontAssets[key].bytes=bytes;
-     try{const face=new FontFace(cssName,bytes);await face.load();document.fonts.add(face);S.fontAssets[key].cssName=cssName;}catch(fontErr){console.warn('Extracted font could not be loaded for preview',key,fontErr);}
+     try{const face=new FontFace(cssName,bytes);await face.load();document.fonts.add(face);S.fontAssets[key].cssName=cssName;}catch(fontErr){console.warn('Extracted font bytes could not load as a browser font',key,fontErr);}
     }
    }catch(fontErr){console.warn('Could not inspect PDF font object',key,fontErr);}
   }
@@ -87,7 +96,7 @@ function beginInlineEdit(sel){
  const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
  setTimeout(()=>{editor.scrollIntoView({behavior:'smooth',block:'center'});},60);
 }
-function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.pdfFontName||p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();const ef=$('detectedEmbeddedFont');if(ef)ef.textContent=p.embeddedFontAvailable?'Embedded font extracted':(p.localFontAvailable?'Installed font found — visual export':(p.fontFamily?'Font not embedded; import its TTF/OTF for exact export':'Unavailable'));$('detectedProperties').classList.remove('hidden');}
+function showProperties(p){$('detectedFont').textContent=p.fontFamily||'Not available';$('detectedFontName').textContent=p.pdfFontName||p.fontName||'Not available';$('detectedWeight').textContent=p.weight;$('detectedStyle').textContent=p.style;$('detectedSize').textContent=p.size.toFixed(2)+' pt';$('detectedColour').textContent=p.color.toUpperCase();$('detectedDirection').textContent=p.direction.toUpperCase();const ef=$('detectedEmbeddedFont');if(ef)const asset=p.fontKey&&S.fontAssets[p.fontKey];ef.textContent=p.embeddedFontAvailable?'Embedded font extracted':(p.localFontAvailable?'Installed font found — visual export':(asset&&asset.source==='pdf-font-object-no-data'?'PDF font object found, but no embedded font program is available':(p.fontFamily?'Font extraction not available from this PDF':'Unavailable')));$('detectedProperties').classList.remove('hidden');}
 // Tap once to place a selection box; adjust it with the on-screen arrow/size controls.
 const boxLayer=$('boxSelectLayer'),boxBtn=$('boxSelectBtn');
 let boxMode=false,boxNode=null,boxRect=null;
@@ -187,7 +196,7 @@ async function selectionFromBox(box){
  const fontName=item&&item.fontName||'',fontTest=(rawFont+' '+fontName).toLowerCase();let localFontKey=null;if(!pdfFont.cssName)localFontKey=await resolveLocalFont([pdfFont.name,computed.fontFamily,style.fontFamily,rawFont]);const renderFamily=pdfFont.cssName||(localFontKey&&S.fontAssets[localFontKey].cssName)||null;
  const weight=(computed.fontWeight&&+computed.fontWeight>=600)||/bold|black|heavy|demi|semibold/.test(fontTest)?'Bold':'Regular';
  const fontStyle=/italic|oblique/.test(computed.fontStyle||fontTest)?'Italic':'Normal';
- const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1])/S.scale:Math.max(6,(bottom-top)/S.scale*.72);
+ const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,(bottom-top)/S.scale*.72);
  const rect={left:left-pageRect.left,top:top-pageRect.top,width:right-left,height:bottom-top};
  const background=sampleBackground(rect);
  const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
