@@ -56,7 +56,7 @@ function updateInlineTypography(){const p=S.selection&&S.selection.properties,e=
 function mapDigits(t,style){const ar="٠١٢٣٤٥٦٧٨٩",fa="۰۱۲۳۴۵۶۷۸۹";return t.replace(/[0-9٠-٩۰-۹]/g,c=>{let n=/[0-9]/.test(c)?+c:(ar.indexOf(c)>=0?ar.indexOf(c):fa.indexOf(c));return style==="ar"?ar[n]:style==="fa"?fa[n]:String(n);});}
 document.querySelector(".language-options")?.addEventListener("click",e=>{const b=e.target.closest("[data-language]");if(!b)return;S.activeLanguage=b.dataset.language;populateFonts(S.activeLanguage,S.selectedFont);document.querySelector(".language-menu").open=false;});
 $("fontFamilySelect")?.addEventListener("change",async e=>{S.selectedFont=e.target.value||null;if(S.selectedFont)try{await document.fonts.load('16px "'+S.selectedFont+'"');}catch(_){}updateInlineTypography();});
-$("numberStyle")?.addEventListener("change",e=>S.numberStyle=e.target.value);
+$("numberStyle")?.addEventListener("change",e=>{S.numberStyle=e.target.value;const ed=$("editOverlay").querySelector(".inline-pdf-editor");if(ed&&S.selection){const converted=mapDigits(S.selection.text,S.numberStyle);ed.textContent=converted;S.selection.text=converted;$("replacementText").value=converted;$("selectedPreview").textContent=converted;}});
 $("boldBtn")?.addEventListener("click",()=>{S.bold=!S.bold;$("boldBtn").setAttribute("aria-pressed",String(S.bold));updateInlineTypography();});
 $("italicBtn")?.addEventListener("click",()=>{S.italic=!S.italic;$("italicBtn").setAttribute("aria-pressed",String(S.italic));updateInlineTypography();});
 $("textBorder")?.addEventListener("change",e=>{S.borderWidth=+e.target.value;updateInlineTypography();});
