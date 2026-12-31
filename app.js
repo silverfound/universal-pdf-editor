@@ -52,7 +52,7 @@ const FONT_CATALOG={en:["Arial","Roboto","Times New Roman","Courier New"],ar:["D
 function languageForText(t){return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(t)?(/[\u0679\u0688\u0691\u06BA\u06BE\u06C1\u06D2\u06F0-\u06F9]/.test(t)?"ur":"ar"):"en";}
 function matchLibraryFont(raw,lang){const n=String(raw||"").toLowerCase().replace(/[^a-z0-9]/g,"");const m=[["droidarabickufi","Droid Arabic Kufi"],["notokufiarabic","Noto Kufi Arabic"],["notonaskharabic","Noto Naskh Arabic"],["droidarabicnaskh","Noto Naskh Arabic"],["amiri","Amiri"],["cairo","Cairo"],["tajawal","Tajawal"],["almarai","Almarai"],["ibmplexsansarabic","IBM Plex Sans Arabic"],["readexpro","Readex Pro"],["notonastaliqurdu","Noto Nastaliq Urdu"],["gulzar","Gulzar"],["lateef","Lateef"]].find(x=>n.includes(x[0]));return m?m[1]:null;}
 function populateFonts(lang,preferred){const s=$("fontFamilySelect");if(!s)return;s.innerHTML='<option value="">Detected font</option>';for(const f of FONT_CATALOG[lang]||FONT_CATALOG.en){const o=document.createElement("option");o.value=f;o.textContent=f;s.append(o);}if(preferred){if(![...s.options].some(o=>o.value===preferred)){const o=document.createElement("option");o.value=preferred;o.textContent=preferred+" (detected)";s.append(o);}s.value=preferred;}}
-function updateInlineTypography(){const p=S.selection&&S.selection.properties,e=$("editOverlay").querySelector(".inline-pdf-editor");if(!p||!e)return;e.style.fontFamily='"'+(S.selectedFont||p.renderFamily||p.fontFamily||"sans-serif")+'"';e.style.fontWeight=S.bold?"700":(p.weight==="Bold"?"700":"400");e.style.fontStyle=S.italic?"italic":(p.style==="Italic"?"italic":"normal");e.style.webkitTextStroke=S.borderWidth+"px "+S.borderColor;fitTextToWidth(e,S.selection.rect.width,Math.max(1,(+$('fontSize').value||p.size)*S.scale));}
+function updateInlineTypography(){const p=S.selection&&S.selection.properties,e=$("editOverlay").querySelector(".inline-pdf-editor");if(!p||!e)return;e.style.fontFamily='"'+(S.selectedFont||p.renderFamily||p.fontFamily||"sans-serif")+'"';e.style.fontWeight=S.bold?"700":(p.weight==="Bold"?"700":"400");e.style.fontStyle=S.italic?"italic":(p.style==="Italic"?"italic":"normal");e.style.webkitTextStroke=S.borderWidth+"px "+S.borderColor;fitTextToWidth(e,S.selection.rect.width,Math.max(1,(+$('fontSize').value||p.size)*S.scale),p.anchor,S.selection.rect.left);}
 function mapDigits(t,style){const ar="٠١٢٣٤٥٦٧٨٩",fa="۰۱۲۳۴۵۶۷۸۹";return t.replace(/[0-9٠-٩۰-۹]/g,c=>{let n=/[0-9]/.test(c)?+c:(ar.indexOf(c)>=0?ar.indexOf(c):fa.indexOf(c));return style==="ar"?ar[n]:style==="fa"?fa[n]:String(n);});}
 document.querySelector(".language-options")?.addEventListener("click",e=>{const b=e.target.closest("[data-language]");if(!b)return;S.activeLanguage=b.dataset.language;populateFonts(S.activeLanguage,S.selectedFont);document.querySelector(".language-menu").open=false;});
 $("fontFamilySelect")?.addEventListener("change",async e=>{S.selectedFont=e.target.value||null;if(S.selectedFont)try{await document.fonts.load('16px "'+S.selectedFont+'"');}catch(_){}updateInlineTypography();});
@@ -125,7 +125,7 @@ function renderPageEdits(){
   const text=document.createElement('div');text.className='page-replacement-text';text.textContent=it.text;
   text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;white-space:nowrap;overflow:visible;color:'+it.color+';font-family:'+fontStack(it)+';font-weight:'+(it.weight==='Bold'?'700':'400')+';font-style:'+(it.style==='Italic'?'italic':'normal')+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+textDirection(it.text)+';unicode-bidi:plaintext;text-align:'+(fieldAnchor(it.anchor))+';-webkit-text-stroke:'+(it.borderWidth||0)+'px '+(it.borderColor||it.color);
   layer.append(mask,text);
-  fitTextToWidth(text,r.width,Math.max(6,it.fontSize*S.scale));
+  fitTextToWidth(text,r.width,Math.max(6,it.fontSize*S.scale),it.anchor,r.left);
  }
 }
 function syncHistoryButtons(){
@@ -140,10 +140,10 @@ function beginInlineEdit(sel){
  editor.className='inline-pdf-editor';editor.contentEditable='plaintext-only';editor.setAttribute('role','textbox');editor.setAttribute('aria-label','Edit selected PDF text');editor.spellcheck=false;editor.textContent=sel.text;
  const baseSize=Math.max(6,p.size*S.scale);
  editor.style.left=r.left+'px';editor.style.top=r.top+'px';editor.style.width=r.width+'px';editor.style.minWidth='0';editor.style.maxWidth=r.width+'px';editor.style.boxSizing='border-box';editor.style.minHeight=Math.max(22,r.height)+'px';editor.style.whiteSpace='nowrap';editor.style.overflow='visible';editor.style.overflowWrap='normal';editor.style.background=p.background||'#fff';editor.style.color=p.color;editor.style.fontFamily=fontStack(p);editor.style.fontSize=baseSize+'px';editor.style.direction=textDirection(sel.text);editor.style.unicodeBidi='plaintext';editor.style.textAlign=fieldAnchor(p.anchor);
- editor.addEventListener('input',()=>{sel.dirty=true;sel.text=editor.innerText.replace(/[\r\n]+/g,' ');if(editor.innerText!==sel.text)editor.innerText=sel.text;editor.style.direction=textDirection(sel.text);editor.style.unicodeBidi='plaintext';editor.style.textAlign=fieldAnchor(p.anchor);fitTextToWidth(editor,r.width,Math.max(5,(+$('fontSize').value||p.size)*S.scale));$('replacementText').value=sel.text;$('selectedPreview').textContent=sel.text||'Type replacement text…';});
+ editor.addEventListener('input',()=>{sel.dirty=true;sel.text=editor.innerText.replace(/[\r\n]+/g,' ');if(editor.innerText!==sel.text)editor.innerText=sel.text;editor.style.direction=textDirection(sel.text);editor.style.unicodeBidi='plaintext';editor.style.textAlign=fieldAnchor(p.anchor);fitTextToWidth(editor,r.width,Math.max(5,(+$('fontSize').value||p.size)*S.scale),p.anchor,r.left);$('replacementText').value=sel.text;$('selectedPreview').textContent=sel.text||'Type replacement text…';});
  editor.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('cancelEdit').click();}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('applyEdit').click();}});
  layer.append(editor);
- fitTextToWidth(editor,r.width,baseSize);
+ fitTextToWidth(editor,r.width,baseSize,p.anchor,r.left);
  editor.focus({preventScroll:true});
  const range=document.createRange();range.selectNodeContents(editor);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
  setTimeout(()=>{editor.scrollIntoView({behavior:'smooth',block:'center'});},60);
@@ -291,8 +291,8 @@ async function selectionFromBox(box){
  }
  const outputText=mapDigits(text,S.numberStyle);if(S.selectedFont){try{await document.fonts.load('16px "'+S.selectedFont+'"');}catch(_){}p.renderFamily=S.selectedFont;p.fontFamily=S.selectedFont;p.fontKey=null;p.forceSingleFont=true;}saveHistory();S.replacements.push({page:S.page,rect:{...S.selection.rect},text:outputText,fontSize:+$('fontSize').value||p.size,scale:S.selection.scale||S.scale,color:$('textColor').value,background:p.background||'#ffffff',fontName:S.fontName||p.fontName,fontFamily:p.fontFamily,renderFamily:S.fontName==='UserPDFFont'?'UserPDFFont':p.renderFamily,fallbackFamily:p.fallbackFamily,forceSingleFont:!!p.forceSingleFont,fontKey:S.fontName==='UserPDFFont'?'UserPDFFont':p.fontKey,weight:S.bold?'Bold':p.weight,style:S.italic?'Italic':p.style,direction:p.direction,anchor:p.anchor,borderWidth:S.borderWidth,borderColor:S.borderColor,numberStyle:S.numberStyle});renderPageEdits();clearBoxVisual();setBoxMode(false,true);getSelection().removeAllRanges();S.selection=null;$('selectedPreview').textContent='Replacement saved on this page. Select another line or save PDF.';$('replacementText').value='';$('applyEdit').disabled=true;hint('Replacement saved on Page '+S.page+'.');syncHistoryButtons();};
  $('undoBtn').onclick=undoEdit;$('redoBtn').onclick=redoEdit;
-$('replacementText').oninput=()=>{const v=$('replacementText').value.replace(/[\r\n]+/g,' '),ed=$('editOverlay').querySelector('.inline-pdf-editor');if(S.selection){S.selection.dirty=true;S.selection.text=v;}if(ed){if(ed.innerText!==v)ed.innerText=v;ed.style.direction=textDirection(v);ed.style.textAlign=fieldAnchor(S.selection.properties.anchor);fitTextToWidth(ed,S.selection.rect.width,Math.max(1,(+$('fontSize').value||S.selection.properties.size)*S.scale));}$('selectedPreview').textContent=v||'Text will be removed';};
- $('fontSize').oninput=()=>{const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed&&S.selection){S.selection.dirty=true;const size=Math.max(1,(+$('fontSize').value||S.selection.properties.size)*S.scale);ed.style.fontSize=size+'px';fitTextToWidth(ed,S.selection.rect.width,size);updateInlineTypography();}};
+$('replacementText').oninput=()=>{const v=$('replacementText').value.replace(/[\r\n]+/g,' '),ed=$('editOverlay').querySelector('.inline-pdf-editor');if(S.selection){S.selection.dirty=true;S.selection.text=v;}if(ed){if(ed.innerText!==v)ed.innerText=v;ed.style.direction=textDirection(v);ed.style.textAlign=fieldAnchor(S.selection.properties.anchor);fitTextToWidth(ed,S.selection.rect.width,Math.max(1,(+$('fontSize').value||S.selection.properties.size)*S.scale),S.selection.properties.anchor,S.selection.rect.left);}$('selectedPreview').textContent=v||'Text will be removed';};
+ $('fontSize').oninput=()=>{const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed&&S.selection){S.selection.dirty=true;const size=Math.max(1,(+$('fontSize').value||S.selection.properties.size)*S.scale);ed.style.fontSize=size+'px';fitTextToWidth(ed,S.selection.rect.width,size,S.selection.properties.anchor,S.selection.rect.left);updateInlineTypography();}};
  $('textColor').oninput=()=>{const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed){if(S.selection)S.selection.dirty=true;ed.style.color=$('textColor').value;}};
  $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const bytes=new Uint8Array(await f.arrayBuffer());const face=new FontFace('UserPDFFont',bytes);await face.load();document.fonts.add(face);S.fontName='UserPDFFont';S.fontAssets.UserPDFFont={bytes,name:f.name,cssName:'UserPDFFont',source:'user'};if(S.selection){S.selection.properties.renderFamily='UserPDFFont';S.selection.properties.fontKey='UserPDFFont';S.selection.properties.fontFamily=f.name;const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed)ed.style.fontFamily='\"UserPDFFont\"';} $('fontStatus').textContent='Loaded: '+f.name+' — will be embedded in the exported PDF.';}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
@@ -314,13 +314,23 @@ function pairedStartAnchor(sourceDirection){
  return sourceDirection==='rtl'?'right':'left';
 }
 function fieldAnchor(anchor){return anchor==='right'?'right':'left';}
-function fitTextToWidth(element,width,baseSize){
- // Preserve the selected/original font size. Long replacement text may extend
- // beyond the source field; never shrink typography to fit the old rectangle.
+function fitTextToWidth(element,width,baseSize,anchor='left',anchorLeft=0){
+ // Keep original typography and one line. Pin the matching logical endpoint
+ // to the source field edge; longer text grows inward instead of crossing it.
  element.style.fontSize=Math.max(1,baseSize)+'px';
- element.style.width=Math.max(1,width)+'px';
+ element.style.width='max-content';
+ element.style.minWidth='0';
  element.style.maxWidth='none';
+ element.style.boxSizing='content-box';
+ element.style.padding='0';
+ element.style.whiteSpace='nowrap';
+ element.style.overflowWrap='normal';
  element.style.overflow='visible';
+ element.style.textAlign=fieldAnchor(anchor);
+ element.style.unicodeBidi='plaintext';
+ element.style.left=anchorLeft+'px';
+ const renderedWidth=element.getBoundingClientRect().width;
+ if(anchor==='right')element.style.left=(anchorLeft+Math.max(1,width)-renderedWidth)+'px';
 }
 function textImage(it){
  const d=4,baseW=Math.max(24,Math.ceil(it.rect.width*d)),h=Math.max(24,Math.ceil(it.rect.height*d)),c=document.createElement('canvas'),x=c.getContext('2d'),size=Math.max(6,it.fontSize)*it.scale*d,family=fontStack(it);
