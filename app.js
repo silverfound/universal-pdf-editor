@@ -79,9 +79,9 @@ async function resolveLocalFont(names){
  return null;
 }
 function cssFamily(p){
- const f=(p.fontFamily||'').replace(/[\"']/g,'').trim();
- const fallback=/serif|times/i.test(f)?'Georgia, "Times New Roman", serif':(/mono|courier/i.test(f)?'"Courier New", monospace':'Arial, sans-serif');
- return f?'\"'+f+'\", '+fallback:fallback;
+ const f=(p.fontFamily||'').replace(/["']/g,'').replace(/^[A-Z]{6}\\+/i,'').trim();
+ const fallback=/mono|courier/i.test(f)?'monospace':(/serif|times|naskh|amiri/i.test(f)?'serif':'sans-serif');
+ return f?'"'+f+'", '+fallback:fallback;
 }
 function renderPageEdits(){
  const layer=$('editOverlay');layer.innerHTML='';
