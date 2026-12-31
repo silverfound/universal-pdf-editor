@@ -163,9 +163,9 @@ function drawBox(){
  boxNode.style.left=boxRect.left+'px';boxNode.style.top=boxRect.top+'px';
  boxNode.style.width=boxRect.width+'px';boxNode.style.height=boxRect.height+'px';boxNode.style.pointerEvents='auto';boxNode.style.touchAction='pan-x pan-y';attachBoxDrag();
 }
-function setBoxMode(on){
+function setBoxMode(on,keepControls=false){
  boxMode=!!on;boxLayer.classList.toggle('active',boxMode);boxBtn.classList.toggle('active',boxMode);
- boxLayer.style.pointerEvents=boxMode?'auto':'none';boxLayer.style.touchAction='pan-x pan-y';boxControls.classList.toggle('hidden',!boxMode);
+ boxLayer.style.pointerEvents=boxMode?'auto':'none';boxLayer.style.touchAction='pan-x pan-y';boxControls.classList.toggle('hidden',!boxMode&&!keepControls);
  $('pageScroll').style.touchAction='pan-x pan-y';$('pageStage').style.touchAction='pan-x pan-y';
  boxBtn.setAttribute('aria-pressed',String(boxMode));
  if(boxMode){clearBoxVisual();hint('PDF par text ke paas ek dafa tap karein. Phir arrows se box adjust karein.');}
@@ -258,7 +258,7 @@ async function selectionFromBox(box){
  $('fontSize').value=Math.max(6,Math.min(96,Math.round(size*100)/100));$('textColor').value=color;
  $('applyEdit').disabled=false;showProperties(S.selection.properties);
  clearBoxVisual();
- setBoxMode(false);hint('Text selected. Replacement panel neeche khol diya gaya hai.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';setTimeout(()=>$('editPanel').scrollIntoView({behavior:'smooth',block:'start'}),80);beginInlineEdit(S.selection);updateInlineTypography();
+ setBoxMode(false,true);hint('Text selected. Replacement panel neeche available hai; upar ke controls khule rahenge.');$('editPanel').classList.remove('hidden');$('editPanel').style.display='grid';beginInlineEdit(S.selection);updateInlineTypography();
 }
  $('applyEdit').onclick=async()=>{if(!S.selection)return;const editor=$('editOverlay').querySelector('.inline-pdf-editor'),text=(editor?editor.innerText:$('replacementText').value).replace(/[\r\n]+/g,' ');const p=S.selection.properties;
  // Embedded PDF fonts are often subsets. If the replacement introduces
