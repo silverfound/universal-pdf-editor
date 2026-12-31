@@ -225,9 +225,9 @@ function pairedEndpointForLine(selectedLine,allTokens,sourceDirection){
   if(!g){g={cy,height:hh,tokens:[]};groups.push(g);}
   g.tokens.push(token);g.height=Math.max(g.height,hh);
  }
- // Both lines use the SAME physical edge: left for an English-start pair,
- // right for an Arabic/Urdu-start pair. The counterpart's logical end is
- // the same physical edge as the selected line's logical start.
+ // Both lines must have a nearby matching physical edge. Use the selected
+ // line's exact edge as the anchor; averaging it with the counterpart shifts
+ // the anchor away from the selected field's original start point.
  const edge=(g)=>sourceDirection==='rtl'?Math.max(...g.tokens.map(t=>t.rect.right)):Math.min(...g.tokens.map(t=>t.rect.left));
  const selectedEdge=edge(selectedLine);
  const selectedHeight=Math.max(1,...selectedLine.tokens.map(t=>t.rect.bottom-t.rect.top));
@@ -241,7 +241,7 @@ function pairedEndpointForLine(selectedLine,allTokens,sourceDirection){
   const otherEdge=edge(g),dx=Math.abs(otherEdge-selectedEdge);
   if(dx>Math.max(42,Math.max(selectedHeight,otherHeight)*2.8))continue;
   const score=dy+dx*1.35;
-  if(score<bestScore){bestScore=score;best={x:(selectedEdge+otherEdge)/2,dx,dy};}
+  if(score<bestScore){bestScore=score;best={x:selectedEdge,dx,dy};}
  }
  return best;
 }
