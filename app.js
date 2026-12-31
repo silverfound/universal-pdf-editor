@@ -123,7 +123,7 @@ function renderPageEdits(){
   const mask=document.createElement('div');mask.className='page-replacement-mask';
   mask.style.cssText='left:'+(r.left-1)+'px;top:'+(r.top-1)+'px;width:'+(r.width+2)+'px;height:'+(r.height+2)+'px;background:'+ (it.background||'#fff');
   const text=document.createElement('div');text.className='page-replacement-text';text.textContent=it.text;
-  text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;white-space:nowrap;overflow:visible;color:'+it.color+';font-family:'+fontStack(it)+';font-weight:'+(it.weight==='Bold'?'700':'400')+';font-style:'+(it.style==='Italic'?'italic':'normal')+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+textDirection(it.text)+';text-align:'+(fieldAnchor(it.anchor))+';-webkit-text-stroke:'+(it.borderWidth||0)+'px '+(it.borderColor||it.color);
+  text.style.cssText='left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;box-sizing:border-box;white-space:nowrap;overflow:visible;color:'+it.color+';font-family:'+fontStack(it)+';font-weight:'+(it.weight==='Bold'?'700':'400')+';font-style:'+(it.style==='Italic'?'italic':'normal')+';font-size:'+Math.max(6,it.fontSize*S.scale)+'px;line-height:1.05;direction:'+textDirection(it.text)+';unicode-bidi:plaintext;text-align:'+(fieldAnchor(it.anchor))+';-webkit-text-stroke:'+(it.borderWidth||0)+'px '+(it.borderColor||it.color);
   layer.append(mask,text);
   fitTextToWidth(text,r.width,Math.max(6,it.fontSize*S.scale));
  }
@@ -139,8 +139,8 @@ function beginInlineEdit(sel){
  const old=layer.querySelector('.inline-pdf-editor');if(old)old.remove();
  editor.className='inline-pdf-editor';editor.contentEditable='plaintext-only';editor.setAttribute('role','textbox');editor.setAttribute('aria-label','Edit selected PDF text');editor.spellcheck=false;editor.textContent=sel.text;
  const baseSize=Math.max(6,p.size*S.scale);
- editor.style.left=r.left+'px';editor.style.top=r.top+'px';editor.style.width=r.width+'px';editor.style.minWidth='0';editor.style.maxWidth=r.width+'px';editor.style.boxSizing='border-box';editor.style.minHeight=Math.max(22,r.height)+'px';editor.style.whiteSpace='nowrap';editor.style.overflow='visible';editor.style.overflowWrap='normal';editor.style.background=p.background||'#fff';editor.style.color=p.color;editor.style.fontFamily=fontStack(p);editor.style.fontSize=baseSize+'px';editor.style.direction=textDirection(sel.text);editor.style.textAlign=fieldAnchor(p.anchor);
- editor.addEventListener('input',()=>{sel.dirty=true;sel.text=editor.innerText.replace(/[\r\n]+/g,' ');if(editor.innerText!==sel.text)editor.innerText=sel.text;editor.style.direction=textDirection(sel.text);editor.style.textAlign=fieldAnchor(p.anchor);fitTextToWidth(editor,r.width,Math.max(5,(+$('fontSize').value||p.size)*S.scale));$('replacementText').value=sel.text;$('selectedPreview').textContent=sel.text||'Type replacement text…';});
+ editor.style.left=r.left+'px';editor.style.top=r.top+'px';editor.style.width=r.width+'px';editor.style.minWidth='0';editor.style.maxWidth=r.width+'px';editor.style.boxSizing='border-box';editor.style.minHeight=Math.max(22,r.height)+'px';editor.style.whiteSpace='nowrap';editor.style.overflow='visible';editor.style.overflowWrap='normal';editor.style.background=p.background||'#fff';editor.style.color=p.color;editor.style.fontFamily=fontStack(p);editor.style.fontSize=baseSize+'px';editor.style.direction=textDirection(sel.text);editor.style.unicodeBidi='plaintext';editor.style.textAlign=fieldAnchor(p.anchor);
+ editor.addEventListener('input',()=>{sel.dirty=true;sel.text=editor.innerText.replace(/[\r\n]+/g,' ');if(editor.innerText!==sel.text)editor.innerText=sel.text;editor.style.direction=textDirection(sel.text);editor.style.unicodeBidi='plaintext';editor.style.textAlign=fieldAnchor(p.anchor);fitTextToWidth(editor,r.width,Math.max(5,(+$('fontSize').value||p.size)*S.scale));$('replacementText').value=sel.text;$('selectedPreview').textContent=sel.text||'Type replacement text…';});
  editor.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$('cancelEdit').click();}else if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('applyEdit').click();}});
  layer.append(editor);
  fitTextToWidth(editor,r.width,baseSize);
@@ -251,10 +251,11 @@ async function selectionFromBox(box){
  const size=item&&item.transform?Math.hypot(item.transform[0],item.transform[1]):Math.max(6,(bottom-top)/S.scale*.72);
  const rect={left:left-pageRect.left,top:top-pageRect.top,width:right-left,height:bottom-top};
  const background=sampleBackground(rect);
- const direction=item&&item.dir||(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(text)?'rtl':'ltr');
- // Keep glyph shaping separate from the field's physical column alignment.
- // Anchor from the original PDF text run, never from replacement script or page column.
-  const anchor=direction==='rtl'?'right':'left';
+ const direction=originalTextDirection(text,item,first.node.parentElement&&first.node.parentElement.closest('span'));
+ // Pair the original field's logical start with the opposite-script field's
+ // logical end: English start = Arabic end; Arabic start = English end.
+ // This is a physical edge captured from the ORIGINAL text, not the replacement.
+ const anchor=pairedStartAnchor(direction);
  const color=detectColor(rect,background);
  S.selection={text,originalText:text,rect,page:S.page,scale:S.scale,properties:{fontFamily:rawFont,fontName,pdfFontName:pdfFont.name||fontName,fontKey:pdfFont.bytes?item&&item.fontName||null:localFontKey,pdfFontKey:item&&item.fontName||null,renderFamily,embeddedFontAvailable:!!(pdfFont.bytes&&pdfFont.bytes.length),localFontAvailable:!!localFontKey,weight,style:fontStyle,size,color,direction,anchor,background}};
  $('selectedPreview').textContent=text;$('replacementText').value=text;S.activeLanguage=languageForText(text);S.selectedFont=matchLibraryFont(rawFont,S.activeLanguage);S.bold=weight==="Bold";S.italic=fontStyle==="Italic";S.borderWidth=0;populateFonts(S.activeLanguage,S.selectedFont||rawFont||null);$("boldBtn").setAttribute("aria-pressed",String(S.bold));$("italicBtn").setAttribute("aria-pressed",String(S.italic));S.numberStyle=/[٠-٩]/.test(text)?"ar":(/[۰-۹]/.test(text)?"fa":"en");$("numberStyle").value=S.numberStyle;
@@ -296,6 +297,22 @@ $('replacementText').oninput=()=>{const v=$('replacementText').value.replace(/[\
  $('fontInput').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const bytes=new Uint8Array(await f.arrayBuffer());const face=new FontFace('UserPDFFont',bytes);await face.load();document.fonts.add(face);S.fontName='UserPDFFont';S.fontAssets.UserPDFFont={bytes,name:f.name,cssName:'UserPDFFont',source:'user'};if(S.selection){S.selection.properties.renderFamily='UserPDFFont';S.selection.properties.fontKey='UserPDFFont';S.selection.properties.fontFamily=f.name;const ed=$('editOverlay').querySelector('.inline-pdf-editor');if(ed)ed.style.fontFamily='\"UserPDFFont\"';} $('fontStatus').textContent='Loaded: '+f.name+' — will be embedded in the exported PDF.';}catch(err){$('fontStatus').textContent='Could not load this font.';}};
 function rtl(t){return /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(t);}
 function textDirection(t){return rtl(t)?'rtl':'ltr';}
+function originalTextDirection(text,item,spanNode){
+ // Prefer the first strong character in the ORIGINAL selected text. PDF.js item.dir
+ // can be misleading for mixed-script runs or text reconstructed from separate spans.
+ for(const ch of String(text||'')){
+  if(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(ch))return 'rtl';
+  if(/[A-Za-z\u00C0-\u02AF]/.test(ch))return 'ltr';
+ }
+ const spanDir=spanNode&&(spanNode.getAttribute('dir')||spanNode.dir);
+ const candidate=(item&&item.dir)||spanDir||'';
+ return candidate==='rtl'?'rtl':'ltr';
+}
+function pairedStartAnchor(sourceDirection){
+ // English LTR start is its left edge; Arabic RTL start is its right edge.
+ // At that same edge, the counterpart script's logical end is aligned.
+ return sourceDirection==='rtl'?'right':'left';
+}
 function fieldAnchor(anchor){return anchor==='right'?'right':'left';}
 function fitTextToWidth(element,width,baseSize){
  // Preserve the selected/original font size. Long replacement text may extend
